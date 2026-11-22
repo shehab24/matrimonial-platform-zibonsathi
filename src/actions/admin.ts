@@ -104,11 +104,36 @@ export async function approveProfile(profileId: string) {
 
     await notify(profile.userId, 'PROFILE_APPROVED');
 
+    // Trigger photocard auto-post (fire-and-forget)
+    if (biodataId) triggerPhotocardWebhook(biodataId);
+
     return { success: true, biodataId };
   } catch (error) {
     console.error('approveProfile error:', error);
     return { success: false, error: 'অনুমোদন ব্যর্থ হয়েছে' };
   }
+}
+
+/** Fire-and-forget webhook to photocard bot for auto-posting */
+function triggerPhotocardWebhook(biodataId: string) {
+  const webhookUrl = process.env.PHOTOCARD_WEBHOOK_URL;
+  const webhookSecret = process.env.PHOTOCARD_WEBHOOK_SECRET;
+
+  if (!webhookUrl || !webhookSecret) {
+    console.log('Photocard webhook not configured, skipping auto-post');
+    return;
+  }
+
+  fetch(webhookUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${webhookSecret}`,
+    },
+    body: JSON.stringify({ biodataId }),
+  }).catch((error) => {
+    console.error('Photocard webhook error (non-blocking):', error.message);
+  });
 }
 
 export async function rejectProfile(profileId: string, reason: string) {
