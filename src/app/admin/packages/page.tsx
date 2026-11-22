@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { listCreditPackages, createCreditPackage, toggleCreditPackage } from '@/actions/admin';
+import { listCreditPackages, createCreditPackage, toggleCreditPackage, deleteCreditPackage } from '@/actions/admin';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
-import { Plus, Package } from 'lucide-react';
+import { Plus, Package, Trash2 } from 'lucide-react';
 
 interface CreditPackage {
   id: string;
@@ -27,6 +27,7 @@ export default function AdminPackagesPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', credits: '', price: '' });
   const [isCreating, setIsCreating] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const show = (result: Awaited<ReturnType<typeof listCreditPackages>>) => {
     if (result.success) setPackages((result.packages ?? []) as unknown as CreditPackage[]);
@@ -70,6 +71,19 @@ export default function AdminPackagesPage() {
     } else {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: result.error });
     }
+  };
+
+  const handleDelete = async (pkg: CreditPackage) => {
+    if (!window.confirm(`"${pkg.name}" প্যাকেজটি স্থায়ীভাবে মুছে ফেলতে চান?`)) return;
+    setDeletingId(pkg.id);
+    const result = await deleteCreditPackage(pkg.id);
+    if (result.success) {
+      toast({ variant: 'success', title: 'প্যাকেজ মুছে ফেলা হয়েছে' });
+      await load();
+    } else {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: result.error });
+    }
+    setDeletingId(null);
   };
 
   if (isLoading) return <div className="py-16 text-center text-gray-500">লোড হচ্ছে...</div>;
@@ -133,14 +147,27 @@ export default function AdminPackagesPage() {
                 <div className="text-3xl font-bold text-green-700 mb-1">{pkg.credits} <span className="text-lg text-gray-500">ক্রেডিট</span></div>
                 <div className="text-xl font-semibold text-gray-900 mb-3">৳{Number(pkg.price).toLocaleString()}</div>
                 {pkg.description && <p className="text-sm text-gray-500 mb-3">{pkg.description}</p>}
-                <Button
-                  size="sm"
-                  variant={pkg.isActive ? 'outline' : 'default'}
-                  className="w-full"
-                  onClick={() => handleToggle(pkg.id, pkg.isActive)}
-                >
-                  {pkg.isActive ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant={pkg.isActive ? 'outline' : 'default'}
+                    className="flex-1"
+                    onClick={() => handleToggle(pkg.id, pkg.isActive)}
+                  >
+                    {pkg.isActive ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                    onClick={() => handleDelete(pkg)}
+                    disabled={deletingId === pkg.id}
+                    aria-label="প্যাকেজ মুছুন"
+                    title="প্যাকেজ মুছুন"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}

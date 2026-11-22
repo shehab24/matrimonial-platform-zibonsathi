@@ -418,3 +418,26 @@ export async function toggleCreditPackage(packageId: string, isActive: boolean) 
     return { success: false, error: 'প্যাকেজ আপডেট ব্যর্থ হয়েছে' };
   }
 }
+
+export async function deleteCreditPackage(packageId: string) {
+  try {
+    await requireAdmin();
+
+    // Payments reference their package, so a package with payment history
+    // can't be removed without losing that history — deactivate it instead.
+    const paymentCount = await prisma.payment.count({ where: { packageId } });
+    if (paymentCount > 0) {
+      return {
+        success: false,
+        error: `এই প্যাকেজে ${paymentCount} টি পেমেন্ট রেকর্ড আছে, তাই মুছে ফেলা যাবে না। এর বদলে নিষ্ক্রিয় করুন।`,
+      };
+    }
+
+    await prisma.creditPackage.delete({ where: { id: packageId } });
+
+    return { success: true };
+  } catch (error) {
+    console.error('deleteCreditPackage error:', error);
+    return { success: false, error: 'প্যাকেজ মুছে ফেলা ব্যর্থ হয়েছে' };
+  }
+}

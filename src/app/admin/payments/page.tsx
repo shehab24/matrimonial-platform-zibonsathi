@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CreditCard } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, CreditCard } from 'lucide-react';
 import { listPayments } from '@/actions/payment';
 import { PaymentActions } from '@/components/admin/payment-actions';
 import { MANUAL_METHOD_LABELS, type ManualMethod } from '@/lib/manual-payment';
@@ -20,6 +20,16 @@ const STATUS_STYLES: Record<string, string> = {
   REFUNDED: 'bg-gray-100 text-gray-700',
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  PENDING: 'পেন্ডিং',
+  COMPLETED: 'সম্পন্ন',
+  FAILED: 'ব্যর্থ',
+  REFUNDED: 'ফেরত',
+};
+
+type CodePayMeta = { status: string; paid_amount: number | null; method: string | null; trx_id: string | null; sender_number: string | null };
+type ManualMeta = { method: ManualMethod; trxId: string; senderNumber: string; paidTo: string };
+
 const bn = (n: number | string) => Number(n).toLocaleString('bn-BD');
 const bnDateTime = (d: Date) => d.toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -37,14 +47,13 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
         <h1 className="text-2xl font-bold text-gray-900">পেমেন্ট</h1>
       </div>
 
-      <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm leading-relaxed text-yellow-900">
+      <div className="rounded-lg border border-blue-100 bg-blue-50/70 p-4 text-sm leading-relaxed text-blue-900">
         <p>
-          <strong>CodePay:</strong> প্রতিটি পেন্ডিং পেমেন্ট CodePay ড্যাশবোর্ডে মিলিয়ে দেখুন (অর্ডার আইডি ও টাকার পরিমাণ)।
+          <strong>CodePay:</strong> পেমেন্ট স্বয়ংক্রিয়ভাবে যাচাই হয়ে ক্রেডিট যোগ হয়। কোনোটি পেন্ডিং থেকে গেলে &quot;যাচাই&quot; চাপুন।
         </p>
         <p className="mt-1">
-          <strong>বিকাশ / নগদ / রকেট:</strong> আপনার অ্যাপে ট্রানজেকশন আইডি (TrxID), প্রেরকের নম্বর ও টাকার পরিমাণ মিলিয়ে দেখুন।
+          <strong>বিকাশ / নগদ / রকেট:</strong> আপনার অ্যাপে TrxID, প্রেরকের নম্বর ও টাকার পরিমাণ মিলিয়ে &quot;নিশ্চিত&quot; বা &quot;ব্যর্থ&quot; করুন।
         </p>
-        <p className="mt-1">মিললে &quot;নিশ্চিত করুন&quot; চাপুন, তখনই সদস্যের অ্যাকাউন্টে ক্রেডিট যোগ হবে। না মিললে ব্যর্থ করুন।</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -64,88 +73,93 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
       {payments.length === 0 ? (
         <p className="rounded-xl border border-dashed border-gray-300 bg-white py-12 text-center text-gray-500">কোনো পেমেন্ট নেই</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full text-sm">
-            <thead className="border-b bg-gray-50 text-left text-gray-600">
-              <tr>
-                <th className="px-4 py-3">সময়</th>
-                <th className="px-4 py-3">সদস্য</th>
-                <th className="px-4 py-3">প্যাকেজ</th>
-                <th className="px-4 py-3 text-right">টাকা</th>
-                <th className="px-4 py-3">পেমেন্ট বিবরণ</th>
-                <th className="px-4 py-3">স্ট্যাটাস</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {payments.map(p => {
-                const meta = (p.metadata ?? {}) as Record<string, unknown>;
-                const returned = meta.returnParams as Record<string, string> | undefined;
-                const codepay = meta.codepay as { status: string; paid_amount: number | null; method: string | null; trx_id: string | null; sender_number: string | null } | undefined;
-                const manual = meta.manual as { method: ManualMethod; trxId: string; senderNumber: string; paidTo: string } | undefined;
-                return (
-                  <tr key={p.id} className="align-top">
-                    <td className="whitespace-nowrap px-4 py-3 text-gray-600">{bnDateTime(p.createdAt)}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-gray-900">{p.user.name ?? '—'}</p>
-                      <p className="text-xs text-gray-500">{p.user.email}</p>
-                    </td>
-                    <td className="px-4 py-3 text-gray-700">{p.package.name} · {bn(p.package.credits)} ক্রেডিট</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">৳ {bn(p.amount)}</td>
-                    <td className="px-4 py-3">
+        <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+          {payments.map(p => {
+            const meta = (p.metadata ?? {}) as Record<string, unknown>;
+            const returned = meta.returnParams as Record<string, string> | undefined;
+            const codepay = meta.codepay as CodePayMeta | undefined;
+            const manual = meta.manual as ManualMeta | undefined;
+            const isCodePay = p.provider === 'codepay';
+            const trxId = manual?.trxId ?? codepay?.trx_id ?? null;
+            const sender = manual?.senderNumber ?? codepay?.sender_number ?? null;
+            // The member came back saying "paid" but CodePay hasn't confirmed it yet: worth a manual check
+            const claimedPaid = p.status === 'PENDING' && returned?.status?.toLowerCase() === 'completed';
+            const initial = (p.user.name || p.user.email).trim().charAt(0).toUpperCase();
+
+            return (
+              <li key={p.id} className="p-4 sm:p-5">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+                  {/* Member + package */}
+                  <div className="flex min-w-0 flex-1 items-start gap-3 lg:max-w-[34%]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 text-sm font-bold text-green-700">
+                      {initial}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-gray-900">{p.user.name ?? '—'}</p>
+                      <p className="truncate text-xs text-gray-500">{p.user.email}</p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {bnDateTime(p.createdAt)} · <span className="text-gray-700">{p.package.name}</span> ({bn(p.package.credits)} ক্রেডিট)
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Payment details */}
+                  <div className="min-w-0 flex-1 space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {manual ? (
-                        <div className="space-y-0.5 text-xs">
-                          <span className="inline-block rounded bg-pink-100 px-1.5 py-0.5 font-semibold text-pink-700">
-                            {MANUAL_METHOD_LABELS[manual.method] ?? manual.method}
-                          </span>
-                          <p>TrxID: <code className="font-bold text-gray-900">{manual.trxId}</code></p>
-                          <p className="text-gray-600">প্রেরক: <span className="font-mono">{manual.senderNumber}</span></p>
-                          <p className="text-gray-500">প্রাপক: <span className="font-mono">{manual.paidTo}</span></p>
-                        </div>
+                        <span className="rounded bg-pink-100 px-1.5 py-0.5 font-semibold text-pink-700">
+                          {MANUAL_METHOD_LABELS[manual.method] ?? manual.method}
+                        </span>
                       ) : (
-                        <>
-                          <span className="mb-1 inline-block rounded bg-blue-100 px-1.5 py-0.5 text-xs font-semibold text-blue-700">CodePay</span>
-                          <br />
-                          <code className="text-xs text-gray-700">{p.id}</code>
-                          {codepay && (
-                            <div className="mt-1 space-y-0.5 text-xs">
-                              {codepay.trx_id && <p>TrxID: <code className="font-bold text-gray-900">{codepay.trx_id}</code>{codepay.method ? ` · ${codepay.method}` : ''}</p>}
-                              {codepay.sender_number && <p className="text-gray-600">প্রেরক: <span className="font-mono">{codepay.sender_number}</span></p>}
-                              <p className="text-gray-500">CodePay: {codepay.status}{codepay.paid_amount != null ? ` · ৳ ${bn(codepay.paid_amount)} পরিশোধিত` : ''}</p>
-                              {!!meta.autoVerified && <p className="font-semibold text-green-700">স্বয়ংক্রিয়ভাবে যাচাই হয়েছে</p>}
-                            </div>
-                          )}
-                          {!!meta.amountMismatch && (
-                            <p className="mt-1 text-xs font-semibold text-red-600">টাকার পরিমাণ মেলেনি, নিজে দেখে নিশ্চিত করুন</p>
-                          )}
-                        </>
+                        <span className="rounded bg-blue-100 px-1.5 py-0.5 font-semibold text-blue-700">
+                          CodePay{codepay?.method ? ` · ${codepay.method}` : ''}
+                        </span>
                       )}
-                      {returned && (
-                        <p className="mt-1 max-w-[260px] break-words text-xs text-gray-500">
-                          ফেরত: {Object.entries(returned).map(([k, v]) => `${k}=${v}`).join(', ')}
-                        </p>
+                      {!!meta.autoVerified && (
+                        <span className="inline-flex items-center gap-1 rounded bg-green-50 px-1.5 py-0.5 font-medium text-green-700">
+                          <BadgeCheck className="h-3 w-3" /> স্বয়ংক্রিয় যাচাই
+                        </span>
                       )}
-                      {!!meta.failedReturn && (
-                        <p className="mt-1 max-w-[260px] break-words text-xs text-red-600">
-                          গেটওয়ে থেকে ব্যর্থ/বাতিল হয়ে ফিরেছে
-                          {Object.keys((meta.failedReturn as { params?: Record<string, string> }).params ?? {}).length > 0 &&
-                            `: ${Object.entries((meta.failedReturn as { params: Record<string, string> }).params).map(([k, v]) => `${k}=${v}`).join(', ')}`}
-                        </p>
+                      {claimedPaid && (
+                        <span className="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-700">সদস্য সফল বলে ফিরেছেন</span>
                       )}
-                      {typeof meta.checkoutError === 'string' && (
-                        <p className="mt-1 text-xs text-red-600">ত্রুটি: {meta.checkoutError}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${STATUS_STYLES[p.status]}`}>{p.status}</span>
-                    </td>
-                    <td className="px-4 py-3">{p.status === 'PENDING' && <PaymentActions paymentId={p.id} isCodePay={p.provider === 'codepay'} />}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                    {trxId ? (
+                      <p className="text-gray-600">
+                        TrxID <code className="font-bold text-gray-900">{trxId}</code>
+                        {sender && <> · প্রেরক <span className="font-mono text-gray-800">{sender}</span></>}
+                      </p>
+                    ) : (
+                      <p className="truncate text-gray-400">অর্ডার <code>{p.id}</code></p>
+                    )}
+                    {manual?.paidTo && <p className="text-gray-400">প্রাপক <span className="font-mono">{manual.paidTo}</span></p>}
+                    {!!meta.amountMismatch && (
+                      <p className="flex items-center gap-1 font-semibold text-red-600">
+                        <AlertTriangle className="h-3.5 w-3.5" /> টাকার পরিমাণ মেলেনি
+                        {codepay?.paid_amount != null && ` (পরিশোধিত ৳ ${bn(codepay.paid_amount)})`}, নিজে দেখে নিশ্চিত করুন
+                      </p>
+                    )}
+                    {(!!meta.failedReturn || (isCodePay && codepay && ['CANCELLED', 'EXPIRED', 'FAILED'].includes(codepay.status))) && (
+                      <p className="text-red-600">গেটওয়েতে বাতিল/মেয়াদোত্তীর্ণ{codepay ? ` (${codepay.status})` : ''}</p>
+                    )}
+                    {typeof meta.checkoutError === 'string' && <p className="text-red-600">ত্রুটি: {meta.checkoutError}</p>}
+                  </div>
+
+                  {/* Amount, status, actions */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 lg:w-auto lg:flex-nowrap lg:justify-end">
+                    <div className="text-left lg:text-right">
+                      <p className="text-base font-bold text-gray-900">৳ {bn(p.amount)}</p>
+                      <span className={`mt-0.5 inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLES[p.status]}`}>
+                        {STATUS_LABELS[p.status] ?? p.status}
+                      </span>
+                    </div>
+                    {p.status === 'PENDING' && <PaymentActions paymentId={p.id} isCodePay={isCodePay} />}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

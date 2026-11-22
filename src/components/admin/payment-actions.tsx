@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { Check, Loader2, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { confirmPayment, markPaymentFailed, recheckCodePayPayment } from '@/actions/payment';
@@ -33,7 +33,9 @@ export function PaymentActions({ paymentId, isCodePay = false }: { paymentId: st
 
   const run = async (kind: 'confirm' | 'fail') => {
     const question = kind === 'confirm'
-      ? 'CodePay ড্যাশবোর্ডে এই পেমেন্টটি পাওয়া গেছে? নিশ্চিত করলে সদস্যের অ্যাকাউন্টে ক্রেডিট যোগ হবে।'
+      ? isCodePay
+        ? 'CodePay ড্যাশবোর্ডে এই পেমেন্টটি পাওয়া গেছে? নিশ্চিত করলে সদস্যের অ্যাকাউন্টে ক্রেডিট যোগ হবে।'
+        : 'অ্যাপে TrxID, প্রেরকের নম্বর ও টাকার পরিমাণ মিলেছে? নিশ্চিত করলে সদস্যের অ্যাকাউন্টে ক্রেডিট যোগ হবে।'
       : 'এই পেমেন্টটি ব্যর্থ হিসেবে চিহ্নিত করবেন?';
     if (!window.confirm(question)) return;
     setBusy(kind);
@@ -48,19 +50,19 @@ export function PaymentActions({ paymentId, isCodePay = false }: { paymentId: st
   };
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       {isCodePay && (
         <Button size="sm" variant="secondary" onClick={recheck} disabled={!!busy}>
-          {busy === 'recheck' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          CodePay-তে যাচাই
+          {busy === 'recheck' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          যাচাই
         </Button>
       )}
       <Button size="sm" onClick={() => run('confirm')} disabled={!!busy}>
-        {busy === 'confirm' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-        নিশ্চিত করুন
+        {busy === 'confirm' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+        নিশ্চিত
       </Button>
-      <Button size="sm" variant="outline" onClick={() => run('fail')} disabled={!!busy}>
-        {busy === 'fail' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+      <Button size="sm" variant="outline" onClick={() => run('fail')} disabled={!!busy} className="text-red-600 hover:bg-red-50 hover:text-red-700">
+        {busy === 'fail' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
         ব্যর্থ
       </Button>
     </div>
