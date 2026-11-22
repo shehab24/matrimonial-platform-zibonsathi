@@ -118,12 +118,10 @@ export async function approveProfile(profileId: string) {
 function triggerPhotocardWebhook(biodataId: string) {
   const webhookUrl = process.env.PHOTOCARD_WEBHOOK_URL;
   const webhookSecret = process.env.PHOTOCARD_WEBHOOK_SECRET;
-
   if (!webhookUrl || !webhookSecret) {
     console.log('Photocard webhook not configured, skipping auto-post');
     return;
   }
-
   fetch(webhookUrl, {
     method: 'POST',
     headers: {
