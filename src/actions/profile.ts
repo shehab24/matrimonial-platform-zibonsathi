@@ -7,6 +7,7 @@ import { actionError } from '@/lib/action-error';
 import { ProfileStatus } from '@prisma/client';
 import { profileInputSchema } from '@/lib/profile-schema';
 import { normalizePhone } from '@/lib/phone';
+import { notifyNewBiodataSubmitted } from '@/lib/telegram-notify';
 
 export async function getMyProfile() {
   const session = await auth();
@@ -162,12 +163,15 @@ export async function submitForApproval() {
 
     // The biodata no. (ZBM-00001 / ZBF-00001) is given on submission, so the biodata has its public link
     // while under review. Kept if it's later rejected or resubmitted.
-    await assignBiodataId(profile.id);
+    const biodataId = await assignBiodataId(profile.id);
 
     await prisma.profile.update({
       where: { userId: session.user.id },
       data: { status: ProfileStatus.PENDING_APPROVAL },
     });
+
+    // Send Telegram notification to admin (fire-and-forget)
+    notifyNewBiodataSubmitted(biodataId || profile.id, profile.gender).catch(console.error);
 
     return { success: true };
   } catch (error) {

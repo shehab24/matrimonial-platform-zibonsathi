@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { Gender, MaritalStatus } from '@prisma/client';
 import { createImportedBiodata } from '@/lib/import-biodata';
 import { parseHeight, parseWeight } from '@/lib/constants';
+import { notifyNewBiodataSubmitted } from '@/lib/telegram-notify';
 
 // API key for n8n webhook authentication
 const API_KEY = process.env.BIODATA_IMPORT_API_KEY;
@@ -113,6 +114,9 @@ export async function POST(request: Request) {
       },
       data.source || 'n8n/telegram'
     );
+
+    // Send Telegram notification to admin (fire-and-forget)
+    notifyNewBiodataSubmitted(result.biodataId, gender).catch(console.error);
 
     return NextResponse.json({
       success: true,
