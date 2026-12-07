@@ -49,3 +49,13 @@ export async function notifyNewBiodataSubmitted(biodataId: string, gender: strin
 
   await notifyAdminTelegram(message);
 }
+
+export async function notifyPhotoUploaded(biodataId: string): Promise<void> {
+  const message = `📸 *নতুন ছবি আপলোড হয়েছে!*
+
+🆔 ID: \`${biodataId}\`
+
+🔗 [রিভিউ করতে ক্লিক করুন](https://zibonsathi.com/admin/photos)`;
+
+  await notifyAdminTelegram(message);
+}

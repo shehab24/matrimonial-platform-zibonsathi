@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { actionError } from '@/lib/action-error';
 import { MAX_PHOTOS, MAX_PHOTO_BYTES } from '@/lib/constants';
 import { deletePhotoFiles, newPhotoId, photoUrl, savePhoto } from '@/lib/photo-storage';
+import { notifyPhotoUploaded } from '@/lib/telegram-notify';
 
 /** Upload one photo to the member's own biodata (multipart field "photo"). A route, not a server action, because of the file size. */
 export async function POST(req: NextRequest) {
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
 
   const profile = await prisma.profile.findUnique({
     where: { userId: session.user.id },
-    select: { id: true, _count: { select: { photos: true } } },
+    select: { id: true, oderId: true, _count: { select: { photos: true } } },
   });
   if (!profile) {
     return NextResponse.json({ error: await actionError('photoNeedsBiodata') }, { status: 400 });
@@ -52,6 +53,12 @@ export async function POST(req: NextRequest) {
         select: { id: true, url: true, isPrimary: true },
       });
     });
+    
+    // Send Telegram notification to admin (fire-and-forget)
+    if (profile.oderId) {
+      notifyPhotoUploaded(profile.oderId).catch(console.error);
+    }
+    
     return NextResponse.json({ photo });
   } catch (error) {
     await deletePhotoFiles([id]);
