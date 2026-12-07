@@ -116,7 +116,9 @@ export async function POST(request: Request) {
     );
 
     // Send Telegram notification to admin (fire-and-forget)
-    notifyNewBiodataSubmitted(result.biodataId, gender).catch(console.error);
+    if (gender) {
+      notifyNewBiodataSubmitted(result.biodataId, gender).catch(console.error);
+    }
 
     return NextResponse.json({
       success: true,
