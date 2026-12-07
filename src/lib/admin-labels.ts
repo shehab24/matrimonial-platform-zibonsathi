@@ -24,6 +24,7 @@ export const bnNumber = (n: number) => n.toLocaleString('bn-BD');
 export const bnDate = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString('bn-BD') : '—');
 
 export const REPORT_REASON_LABELS: Record<string, string> = {
+  FAKE_CONTACT: 'নম্বর ভুয়া / কাজ করে না',
   FAKE_PROFILE: 'ভুয়া প্রোফাইল',
   INAPPROPRIATE_CONTENT: 'অনুপযুক্ত তথ্য বা ছবি',
   HARASSMENT: 'হয়রানি বা অসদাচরণ',

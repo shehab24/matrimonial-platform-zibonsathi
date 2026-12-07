@@ -36,6 +36,25 @@ async function getAccountState(userId: string) {
   }
 }
 
+const ACTIVITY_WRITE_INTERVAL = 5 * 60 * 1000;
+const lastActivityWrite = new Map<string, number>();
+
+/**
+ * Record that a member is using the site, shown to others as "last active". Runs on every authenticated
+ * request, so it writes at most once per 5 minutes per member per server process, and never waits for the write.
+ */
+function touchLastActive(userId: string) {
+  if (process.env.NEXT_RUNTIME === "edge") return;
+  const now = Date.now();
+  if (now - (lastActivityWrite.get(userId) ?? 0) < ACTIVITY_WRITE_INTERVAL) return;
+  // Keep the map from growing forever on a long-running server
+  if (lastActivityWrite.size > 50_000) lastActivityWrite.clear();
+  lastActivityWrite.set(userId, now);
+  prisma.user
+    .update({ where: { id: userId }, data: { lastActiveAt: new Date(now) }, select: { id: true } })
+    .catch((error) => console.error("last active update error:", error));
+}
+
 /** Google login is only offered once its OAuth credentials are configured */
 export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 
@@ -129,6 +148,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const account = await getAccountState(token.id);
         if (account === "gone" || account?.isSuspended) return null;
         if (account) token.role = account.role;
+        touchLastActive(token.id);
       }
       return token;
     },

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Heart, UserPlus, UserCheck, UserX, BadgeCheck, AlertCircle } from 'lucide-react';
+import { Heart, UserPlus, UserCheck, UserX, BadgeCheck, AlertCircle, ImageIcon, Images, Coins, ImageOff } from 'lucide-react';
 import type { NotificationType } from '@prisma/client';
 import { biodataHref } from '@/lib/biodata-url';
 
@@ -21,6 +21,11 @@ const icons = {
   CONNECTION_REJECTED: { icon: UserX, className: 'text-red-600 bg-red-100' },
   PROFILE_APPROVED: { icon: BadgeCheck, className: 'text-green-700 bg-green-100' },
   PROFILE_REJECTED: { icon: AlertCircle, className: 'text-yellow-700 bg-yellow-100' },
+  PHOTO_REQUEST: { icon: ImageIcon, className: 'text-purple-700 bg-purple-100' },
+  PHOTO_REQUEST_APPROVED: { icon: Images, className: 'text-green-700 bg-green-100' },
+  CREDIT_REFUNDED: { icon: Coins, className: 'text-green-700 bg-green-100' },
+  PHOTO_APPROVED: { icon: Images, className: 'text-green-700 bg-green-100' },
+  PHOTO_REJECTED: { icon: ImageOff, className: 'text-rose-700 bg-rose-100' },
 } as const;
 
 /** Where clicking a notification takes the user */
@@ -33,6 +38,12 @@ export function notificationHref(n: NotificationData) {
     case 'CONNECTION_ACCEPTED':
     case 'CONNECTION_REJECTED':
       return '/connections/sent';
+    case 'PHOTO_REQUEST':
+      return '/photo-requests';
+    case 'PHOTO_REQUEST_APPROVED':
+      return n.actorProfile?.oderId ? biodataHref(n.actorProfile) : '/notifications';
+    case 'CREDIT_REFUNDED':
+      return '/credits';
     default:
       return '/profile';
   }

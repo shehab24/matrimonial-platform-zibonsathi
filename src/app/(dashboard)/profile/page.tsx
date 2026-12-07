@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { useState, useEffect, useCallback } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -13,6 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
 import { getMyProfile, upsertProfile, submitForApproval } from '@/actions/profile';
+import { PhotoManager } from '@/components/photos/photo-manager';
+import { PartnerExpectationFields } from '@/components/biodata/partner-expectation-fields';
 import { CheckCircle, ChevronRight, ChevronLeft, Send, HandHeart, ShieldAlert } from 'lucide-react';
 
 const steps = ['basic', 'education', 'family', 'religious', 'about', 'contact', 'pledge'] as const;
@@ -55,6 +58,9 @@ export default function ProfilePage() {
       setCustomHadia(p.hadiaPledge != null && !HADIA_PRESETS.includes(p.hadiaPledge as number));
       setGenderLocked(!!p.gender);
     }
+    // /profile?step=about opens a step directly (e.g. from "set your expected partner" on a biodata page)
+    const step = steps.indexOf(new URLSearchParams(window.location.search).get('step') as (typeof steps)[number]);
+    if (step >= 0) setCurrentStep(step);
     setIsLoading(false);
   }, []);
 
@@ -99,7 +105,7 @@ export default function ProfilePage() {
   const statusInfo = statusLabels[profileStatus] || statusLabels['DRAFT'];
 
   if (isLoading) {
-    return <div className="flex items-center justify-center py-24"><div className="text-gray-500">{tc('loading')}</div></div>;
+    return <BrandLoader />;
   }
 
   return (
@@ -317,6 +323,7 @@ export default function ProfilePage() {
                   <Label>{t('aboutMe')}</Label>
                   <Textarea rows={5} value={(profile.aboutMe as string) || ''} onChange={e => handleChange('aboutMe', e.target.value)} placeholder={t('aboutMePlaceholder')} />
                 </div>
+                <PartnerExpectationFields profile={profile} onChange={handleChange} />
                 <div className="space-y-2">
                   <Label>{t('partnerPreferences')}</Label>
                   <Textarea rows={5} value={(profile.partnerPreferences as string) || ''} onChange={e => handleChange('partnerPreferences', e.target.value)} placeholder={t('partnerPreferencesPlaceholder')} />
@@ -439,6 +446,8 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+
+      <PhotoManager refreshKey={profile.id as string | undefined} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { useState, useEffect } from 'react';
 import { Search } from 'lucide-react';
 import { listAllUsers, suspendUser, restoreUser } from '@/actions/admin';
@@ -8,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { GrantCreditsButton } from '@/components/admin/grant-credits-button';
+import { LastActive } from '@/components/ui/last-active';
 
 interface User {
   id: string;
@@ -17,6 +19,7 @@ interface User {
   isSuspended: boolean;
   emailVerified: string | null;
   createdAt: string;
+  lastActiveAt: string | null;
   profile?: { status: string; displayName: string | null; oderId: string | null } | null;
   creditBalance?: { balance: number } | null;
 }
@@ -55,7 +58,7 @@ export default function AdminUsersPage() {
     }
   };
 
-  if (isLoading) return <div className="py-16 text-center text-gray-500">লোড হচ্ছে...</div>;
+  if (isLoading) return <BrandLoader />;
 
   return (
     <div>
@@ -86,12 +89,13 @@ export default function AdminUsersPage() {
                   <th className="px-4 py-3 text-left text-gray-600">অ্যাকাউন্ট</th>
                   <th className="px-4 py-3 text-left text-gray-600">সংযোগ ব্যালেন্স</th>
                   <th className="px-4 py-3 text-left text-gray-600">নিবন্ধন তারিখ</th>
+                  <th className="px-4 py-3 text-left text-gray-600">সর্বশেষ সক্রিয়</th>
                   <th className="px-4 py-3 text-left text-gray-600">কার্যক্রম</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {visible.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">কোনো ব্যবহারকারী পাওয়া যায়নি</td></tr>
+                  <tr><td colSpan={8} className="px-4 py-12 text-center text-gray-500">কোনো ব্যবহারকারী পাওয়া যায়নি</td></tr>
                 )}
                 {visible.map(user => (
                   <tr key={user.id} className="hover:bg-gray-50">
@@ -132,6 +136,9 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-4 py-3 text-gray-600">
                       {new Date(user.createdAt).toLocaleDateString('bn-BD')}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-gray-600">
+                      {user.lastActiveAt ? <LastActive at={user.lastActiveAt} compact /> : <span className="text-gray-400">—</span>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2 whitespace-nowrap">

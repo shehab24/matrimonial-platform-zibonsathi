@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
         maritalStatus: true,
         religion: true,
         approvedAt: true,
-        photos: { where: { isPrimary: true }, take: 1, select: { url: true } },
+        photos: { where: { status: 'APPROVED' }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }], take: 1, select: { url: true } },
         // NEVER include displayName, phoneNumber, guardianPhone or contactEmail (unlocked on the biodata page)
       },
     }),

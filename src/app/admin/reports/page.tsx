@@ -1,7 +1,9 @@
 'use client';
 
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { useState, useEffect } from 'react';
-import { listReports, resolveReport } from '@/actions/admin';
+import Link from 'next/link';
+import { listReports, refundFakeContactReport, resolveReport } from '@/actions/admin';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,8 +15,13 @@ interface Report {
   reason: string;
   details: string | null;
   createdAt: string;
+  connectionId: string | null;
   submitter: { email: string; name: string | null };
-  target: { email: string; name: string | null };
+  target: {
+    email: string;
+    name: string | null;
+    profile: { id: string; oderId: string | null; phoneNumber: string | null; guardianPhone: string | null } | null;
+  };
 }
 
 export default function AdminReportsPage() {
@@ -42,7 +49,18 @@ export default function AdminReportsPage() {
     }
   };
 
-  if (isLoading) return <div className="py-16 text-center text-gray-500">লোড হচ্ছে...</div>;
+  const handleRefund = async (reportId: string) => {
+    if (!confirm('নম্বরগুলো যাচাই করে ভুয়া/বন্ধ পেয়েছেন? রিপোর্টকারীকে ক্রেডিট ফেরত দেওয়া হবে।')) return;
+    const result = await refundFakeContactReport(reportId, notes[reportId] ?? '');
+    if (result.success) {
+      toast({ variant: 'success', title: 'ক্রেডিট ফেরত দেওয়া হয়েছে' });
+      await load();
+    } else {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: result.error });
+    }
+  };
+
+  if (isLoading) return <BrandLoader />;
 
   return (
     <div>
@@ -69,6 +87,21 @@ export default function AdminReportsPage() {
                   </div>
                   <p className="text-xs text-gray-400">{new Date(report.createdAt).toLocaleDateString('bn-BD')}</p>
                 </div>
+                {report.target.profile && (
+                  <p className="text-sm text-gray-600">
+                    বায়োডাটা:{' '}
+                    <Link href={`/admin/biodatas/${encodeURIComponent(report.target.profile.oderId ?? report.target.profile.id)}`} className="font-medium text-green-700 hover:underline">
+                      {report.target.profile.oderId ?? 'বিস্তারিত'}
+                    </Link>
+                  </p>
+                )}
+                {report.reason === 'FAKE_CONTACT' && report.target.profile && (
+                  <div className="rounded-md bg-yellow-50 px-3 py-2 text-sm text-gray-800">
+                    <p className="font-medium">কল করে যাচাই করুন:</p>
+                    <p>মোবাইল: {report.target.profile.phoneNumber ?? '—'} · অভিভাবক: {report.target.profile.guardianPhone ?? '—'}</p>
+                    <p className="mt-1 text-xs text-gray-600">নম্বর সত্যিই কাজ না করলে &quot;ক্রেডিট ফেরত&quot; দিন। নম্বর ঠিক থাকলে (শুধু সাড়া না দিলে বা প্রত্যাখ্যান করলে) &quot;সমাধান&quot; দিন, ক্রেডিট ফেরত হবে না।</p>
+                  </div>
+                )}
                 {report.details && <p className="text-sm text-gray-700">{report.details}</p>}
                 <div className="flex gap-2">
                   <Input
@@ -76,7 +109,10 @@ export default function AdminReportsPage() {
                     value={notes[report.id] ?? ''}
                     onChange={(e) => setNotes((n) => ({ ...n, [report.id]: e.target.value }))}
                   />
-                  <Button onClick={() => handleResolve(report.id)}>সমাধান</Button>
+                  {report.reason === 'FAKE_CONTACT' && report.connectionId && (
+                    <Button variant="outline" className="shrink-0 border-green-700 text-green-700" onClick={() => handleRefund(report.id)}>ক্রেডিট ফেরত</Button>
+                  )}
+                  <Button className="shrink-0" onClick={() => handleResolve(report.id)}>সমাধান</Button>
                 </div>
               </CardContent>
             </Card>

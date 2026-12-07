@@ -2,6 +2,7 @@
 
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { deletePhotoFiles } from '@/lib/photo-storage';
 import { actionError, type ActionErrorKey } from '@/lib/action-error';
 import { ProfileStatus } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
@@ -110,8 +111,10 @@ export async function deleteMyBiodata() {
       return { success: false, error: await actionError('ownProfileNotFound') };
     }
 
+    const photos = await prisma.profilePhoto.findMany({ where: { profileId: profile.id }, select: { id: true } });
     await prisma.$transaction([
       prisma.profilePhoto.deleteMany({ where: { profileId: profile.id } }),
+      prisma.photoRequest.deleteMany({ where: { profileId: profile.id } }),
       prisma.profile.update({
         where: { id: profile.id },
         data: {
@@ -146,11 +149,25 @@ export async function deleteMyBiodata() {
           mazhab: null,
           aboutMe: null,
           partnerPreferences: null,
+          partnerAgeMin: null,
+          partnerAgeMax: null,
+          partnerHeightMin: null,
+          partnerHeightMax: null,
+          partnerEducation: null,
+          partnerMaritalStatuses: [],
+          partnerDivisions: [],
+          partnerPrayer: null,
+          partnerMazhab: null,
           hadiaPledge: null,
           removalPledgeAcceptedAt: null,
+          photoVisibility: 'PUBLIC',
+          // Badges vouched for the old details; a new biodata must be checked again
+          verifiedBadges: [],
+          verifiedAt: null,
         },
       }),
     ]);
+    await deletePhotoFiles(photos.map(p => p.id));
 
     revalidatePath('/', 'layout');
     return { success: true };

@@ -23,7 +23,8 @@
     "view": "View",
     "remove": "Remove",
     "backHome": "Back to home",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "loadingShort": "Loading"
   },
   "nav": {
     "home": "Home",
@@ -268,7 +269,21 @@
     "height": "{feet} ft {inches} in",
     "widow": "Widow",
     "widower": "Widower",
-    "notMentioned": "Not mentioned"
+    "notMentioned": "Not mentioned",
+    "verified": "Verified by admin",
+    "noPhoto": "No photo",
+    "matchTitle": "Match with your biodata",
+    "match": "{score}% match",
+    "filtersHint": "Find the biodatas that suit you",
+    "filtersActive": "{count, number} filters on",
+    "anyGender": "All",
+    "pagination": "Pagination",
+    "prev": "Previous",
+    "next": "Next",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "pageN": "Page {page, number}",
+    "showing": "Showing {from, number}–{to, number} of {total, number}"
   },
   "favorites": {
     "title": "Favorites & Lists",
@@ -429,7 +444,7 @@
       "education": "Education & occupation",
       "family": "Family info",
       "religious": "Religious info",
-      "about": "About me",
+      "about": "About me & expectations",
       "contact": "Contact info",
       "pledge": "Commitment"
     },
@@ -567,6 +582,7 @@
     "reportReason": "Reason",
     "reportSelectReason": "Select a reason",
     "reportReasons": {
+      "FAKE_CONTACT": "Phone number fake or not working",
       "FAKE_PROFILE": "Fake profile",
       "INAPPROPRIATE_CONTENT": "Inappropriate information or photo",
       "HARASSMENT": "Harassment or misbehaviour",
@@ -610,7 +626,11 @@
     "height": "Height",
     "weight": "Weight",
     "skinTone": "Complexion",
-    "kg": "{weight} kg"
+    "kg": "{weight} kg",
+    "noPhoto": "No photo added",
+    "fakeContactLink": "Numbers not working? Report them. Your credit is returned once we confirm.",
+    "fakeContactBody": "Tell us what happened (switched off, wrong number, not reachable). An admin will call the numbers; if they really don't work, your credit is returned. A decline or no reply is not refunded.",
+    "fakeContactSentBody": "An admin will check the numbers. If they don't work, your credit will be returned."
   },
   "errors": {
     "emailTaken": "An account with this email already exists",
@@ -661,7 +681,22 @@
     "trxIdUsed": "A payment with this transaction ID has already been submitted.",
     "tooManyPendingPayments": "You already have several payments waiting for review. Please try again once they are checked.",
     "importedNoConnection": "This biodata's contact details are free. Submit your own biodata to see them, no request needed.",
-    "physicalRequired": "Fill in your height and complexion in the first step (Basic info) before submitting for approval"
+    "physicalRequired": "Fill in your height and complexion in the first step (Basic info) before submitting for approval",
+    "photoNeedsBiodata": "Save your biodata first, then add photos.",
+    "photoLimit": "You can add up to 3 photos. Delete one to add another.",
+    "photoInvalid": "Please choose a JPG, PNG or WebP photo.",
+    "photoTooLarge": "The photo is too large. Please choose one under 2 MB.",
+    "photoUploadFailed": "The photo could not be uploaded. Please try again.",
+    "photoNotFound": "Photo not found.",
+    "photoUpdateFailed": "Could not update your photos. Please try again.",
+    "photoRequestSelf": "These are your own photos.",
+    "photoRequestNotNeeded": "These photos don't need a request.",
+    "photoRequestNeedsBiodata": "Submit your own biodata first, so the owner knows who is asking.",
+    "photoRequestExists": "You have already asked to see these photos.",
+    "photoRequestFailed": "The request could not be sent. Please try again.",
+    "photoRequestNotFound": "Request not found.",
+    "viewersLoadFailed": "Could not load who viewed your biodata.",
+    "fakeContactNotConnected": "You can only report numbers you unlocked with a credit."
   },
   "notifications": {
     "title": "Notifications",
@@ -678,7 +713,12 @@
       "CONNECTION_ACCEPTED": "{name} accepted your contact request",
       "CONNECTION_REJECTED": "{name} declined your contact request",
       "PROFILE_APPROVED": "Congratulations! Your biodata has been approved and is now published",
-      "PROFILE_REJECTED": "Your biodata was not approved. Please correct your details and submit again"
+      "PROFILE_REJECTED": "Your biodata was not approved. Please correct your details and submit again",
+      "PHOTO_REQUEST": "{name} asked to see your photos",
+      "PHOTO_REQUEST_APPROVED": "{name} approved your request: you can now see their photos",
+      "CREDIT_REFUNDED": "Your report was confirmed and your credit for {name} has been returned",
+      "PHOTO_APPROVED": "Your photo was approved and now shows on your biodata",
+      "PHOTO_REJECTED": "One of your photos wasn't approved. Please add another, modest photo"
     }
   },
   "dashboard": {
@@ -695,7 +735,9 @@
       "notifications": "Notifications",
       "logout": "Log out",
       "settings": "Settings",
-      "deleteBiodata": "Delete biodata"
+      "deleteBiodata": "Delete biodata",
+      "viewers": "Who viewed me",
+      "photoRequests": "Photo requests"
     },
     "biodataStatus": "Biodata status",
     "myBiodata": "My biodata",
@@ -810,5 +852,135 @@
     "subtitle": "Add your gender and mobile number to continue",
     "genderFixed": "Gender can't be changed later.",
     "continue": "Continue"
+  },
+  "photos": {
+    "title": "Photos",
+    "subtitle": "Add up to {max, number} photos. Choose who can see them below.",
+    "saveFirst": "Save your biodata first, then you can add photos.",
+    "public": "Members who paid",
+    "publicBody": "Members who bought a package, or paid to connect with you, see your photos. Everyone else sees them blurred.",
+    "private": "Only with my permission",
+    "privateBody": "Everyone sees them blurred. Members can ask to see them, and only those you approve can.",
+    "pendingRequests": "{count, number} people asked to see your photos. Review now",
+    "main": "Main",
+    "makeMain": "Make main",
+    "delete": "Delete photo",
+    "deleteConfirm": "Delete this photo?",
+    "add": "Add photo",
+    "uploading": "Uploading...",
+    "uploaded": "Photo added. Others will see it once an admin approves it.",
+    "uploadFailed": "Upload failed. Please try again.",
+    "tooLarge": "The photo is too large. Please choose one under 2 MB.",
+    "rules": "JPG, PNG or WebP, up to 2 MB. Location and camera details are removed. Please use modest photos; unsuitable photos are removed by the admin.",
+    "sectionTitle": "Photos",
+    "lockedLogin": "Log in to see this biodata's photos.",
+    "login": "Log in",
+    "lockedPurchase": "Photos are shown to members who bought a package or connected with this biodata.",
+    "buyToSee": "Buy a package to see photos",
+    "lockedPrivate": "This member shares photos only with people they approve.",
+    "request": "Ask to see photos",
+    "lockedPending": "Your request has been sent. You will be notified if it is approved.",
+    "requestPending": "Request sent",
+    "lockedRejected": "This member keeps their photos private.",
+    "requestSent": "Request sent",
+    "statusPending": "In review",
+    "statusRejected": "Rejected",
+    "reviewNote": "Each photo appears on your biodata after an admin approves it.",
+    "openViewer": "View photo full size",
+    "tapToEnlarge": "Enlarge",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "photoN": "Photo {n, number}",
+    "close": "Close"
+  },
+  "verification": {
+    "badge": "Admin verified",
+    "hint": "The Zibonsathi team verified this biodata over the phone"
+  },
+  "match": {
+    "title": "Match with your expectations",
+    "criteria": {
+      "age": "Age",
+      "height": "Height",
+      "education": "Education",
+      "maritalStatus": "Marital status",
+      "location": "Area",
+      "prayer": "Prayer",
+      "mazhab": "Mazhab"
+    },
+    "tier": {
+      "high": "Great match",
+      "mid": "Fair match",
+      "low": "Low match"
+    },
+    "matchedOf": "{matched, number} of your {total, number} expectations fully met",
+    "fitYes": "Matches",
+    "fitPartial": "Nearly",
+    "fitNo": "Doesn't match",
+    "promptTitle": "How well does this biodata meet your expectations?",
+    "youWant": "You want",
+    "theyAre": "They",
+    "theirs": "You meet their expectations",
+    "prompt": {
+      "LOGIN": "Log in to see how well this biodata matches your expected partner.",
+      "NO_BIODATA": "Create your biodata and fill in \"Expected partner\", then you'll see your match with every biodata.",
+      "NO_EXPECTATIONS": "Choose age, height, education and more under \"Expected partner\" in your biodata to see your match."
+    },
+    "cta": {
+      "LOGIN": "Log in",
+      "NO_BIODATA": "Create biodata",
+      "NO_EXPECTATIONS": "Add expectations"
+    }
+  },
+  "viewers": {
+    "title": "Who viewed my biodata",
+    "summary": "{total, number} views in total, {week, number} this week",
+    "noBiodata": "You don't have a biodata yet",
+    "noBiodataHint": "Create your biodata to see who views it.",
+    "empty": "No one has viewed your biodata yet",
+    "emptyHint": "Complete your biodata and add photos to get more views.",
+    "lockedTitle": "{count, number} people viewed your biodata",
+    "lockedBody": "Buy any package to see who they are and open their biodatas.",
+    "unlock": "Buy a package to see who",
+    "viewedAt": "Viewed {when}",
+    "unpublishedViewer": "A member without a published biodata"
+  },
+  "photoRequests": {
+    "title": "Photo requests",
+    "summary": "{count, number} waiting for your answer",
+    "empty": "No photo requests yet",
+    "emptyHint": "When your photos are private, members who want to see them appear here.",
+    "approve": "Approve",
+    "decline": "Decline",
+    "approved": "Approved. They can now see your photos.",
+    "declined": "Declined",
+    "statusApproved": "Can see your photos",
+    "statusDeclined": "Declined",
+    "revoke": "Withdraw"
+  },
+  "activity": {
+    "now": "Active now",
+    "ago": "Last active {when}",
+    "agoShort": "Active {when}",
+    "exact": "Last active: {date}"
+  },
+  "partnerForm": {
+    "title": "Expected partner",
+    "hint": "Your match with other biodatas is worked out from what you choose here. Leave anything you don't mind about empty.",
+    "age": "Age",
+    "height": "Height",
+    "education": "Education",
+    "prayer": "Prayer",
+    "mazhab": "Mazhab",
+    "maritalStatus": "Marital status",
+    "divisions": "Area (division)",
+    "location": "Area",
+    "from": "From",
+    "to": "To",
+    "any": "Any",
+    "anyIfEmpty": "If none is chosen, any is fine.",
+    "atLeast": "at least {value}",
+    "atMost": "at most {value}",
+    "range": "{min} – {max}"
   }
 }

@@ -9,7 +9,15 @@ export const SOCIAL_LINKS: { facebook: string; youtube: string; instagram: strin
 };
 
 // Reasons a member can pick when reporting a biodata (labels live in messages/*.json and admin-labels.ts)
-export const REPORT_REASONS = ['FAKE_PROFILE', 'INAPPROPRIATE_CONTENT', 'HARASSMENT', 'SCAM', 'OTHER'] as const;
+export const REPORT_REASONS = ['FAKE_CONTACT', 'FAKE_PROFILE', 'INAPPROPRIATE_CONTENT', 'HARASSMENT', 'SCAM', 'OTHER'] as const;
+// FAKE_CONTACT: the paid contact numbers don't work. Only offered to a member who paid to connect; if an admin
+// confirms it, the credit is returned (see refundFakeContactReport).
+
+
+// Biodata photos
+export const MAX_PHOTOS = 3;
+export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+export const PHOTO_VISIBILITIES = ['PUBLIC', 'PRIVATE'] as const;
 
 // Biodata form choices, stored as these Bengali strings and translated via the `options` messages.
 // The browse filters match against the same values, so keep the two in sync by editing only here.

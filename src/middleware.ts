@@ -20,7 +20,7 @@ export default auth((req) => {
   // Protect user dashboard pages - must be logged in
   if ((pathname === '/profile' ||
        pathname.startsWith('/connections') || pathname.startsWith('/dashboard') ||
-       pathname.startsWith('/ignored') || pathname.startsWith('/liked-me') || pathname.startsWith('/messages') || 
+       pathname.startsWith('/ignored') || pathname.startsWith('/liked-me') || pathname.startsWith('/viewers') || pathname.startsWith('/photo-requests') || pathname.startsWith('/messages') || 
        pathname.startsWith('/credits') || pathname.startsWith('/favorites') ||
        pathname.startsWith('/notifications') || pathname.startsWith('/settings') ||
        pathname.startsWith('/delete-biodata') || pathname.startsWith('/complete-account')) && !isLoggedIn) {
@@ -57,6 +57,8 @@ export const config = {
     '/dashboard/:path*',
     '/ignored/:path*',
     '/liked-me/:path*',
+    '/viewers/:path*',
+    '/photo-requests/:path*',
     '/notifications/:path*',
     '/settings/:path*',
     '/delete-biodata/:path*',

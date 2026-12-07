@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { photoSrc } from '@/lib/photo-url';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, CalendarDays, MapPin, CircleDot, GraduationCap, Briefcase, User } from 'lucide-react';
 import { biodataHref } from '@/lib/biodata-url';
@@ -60,7 +61,7 @@ export function BiodataCard({
         <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-green-700 bg-green-50">
           {profile.photos?.[0] ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={profile.photos[0].url} alt="" className="h-full w-full object-cover" />
+            <img src={photoSrc(profile.photos[0].url, 'thumb')} alt="" className="h-full w-full object-cover" />
           ) : (
             <User className="h-8 w-8 text-green-700" />
           )}

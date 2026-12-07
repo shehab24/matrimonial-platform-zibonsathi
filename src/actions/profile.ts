@@ -56,6 +56,15 @@ export async function upsertProfile(data: {
   skinTone?: string;
   aboutMe?: string;
   partnerPreferences?: string;
+  partnerAgeMin?: number | null;
+  partnerAgeMax?: number | null;
+  partnerHeightMin?: number | null;
+  partnerHeightMax?: number | null;
+  partnerEducation?: string | null;
+  partnerMaritalStatuses?: string[];
+  partnerDivisions?: string[];
+  partnerPrayer?: string | null;
+  partnerMazhab?: string | null;
   phoneNumber?: string;
   guardianPhone?: string;
   contactEmail?: string;
@@ -89,6 +98,12 @@ export async function upsertProfile(data: {
     // Email is mandatory too: it is one of the contact details a connection reveals
     if (!fields.contactEmail) {
       return { success: false, error: await actionError('emailInvalid') };
+    }
+    // A range typed the wrong way round (max below min) is still clearly meant as that range
+    for (const [lo, hi] of [['partnerAgeMin', 'partnerAgeMax'], ['partnerHeightMin', 'partnerHeightMax']] as const) {
+      const a = fields[lo];
+      const b = fields[hi];
+      if (a != null && b != null && a > b) [fields[lo], fields[hi]] = [b, a];
     }
     // Gender is fixed once set: it decides the ZBM/ZBF biodata number
     if (existing?.gender) delete fields.gender;

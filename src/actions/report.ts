@@ -31,7 +31,7 @@ export async function reportProfile(data: { profileId: string; reason: string; d
   try {
     const profile = await prisma.profile.findUnique({
       where: { id: parsed.data.profileId },
-      select: { userId: true },
+      select: { id: true, userId: true },
     });
 
     if (!profile) {
@@ -51,12 +51,31 @@ export async function reportProfile(data: { profileId: string; reason: string; d
       return { success: false, error: await actionError('alreadyReported') };
     }
 
+    // A fake-number report is about a contact the member paid for: tie it to that connection, so an admin can
+    // check the numbers and return the credit. One such report per connection, ever.
+    let connectionId: string | null = null;
+    if (parsed.data.reason === 'FAKE_CONTACT') {
+      const connection = await prisma.connection.findFirst({
+        where: { senderId: session.user.id, receiverProfileId: profile.id, creditSpent: { gt: 0 } },
+        select: { id: true },
+      });
+      if (!connection) {
+        return { success: false, error: await actionError('fakeContactNotConnected') };
+      }
+      const reported = await prisma.report.findFirst({ where: { connectionId: connection.id }, select: { id: true } });
+      if (reported) {
+        return { success: false, error: await actionError('alreadyReported') };
+      }
+      connectionId = connection.id;
+    }
+
     await prisma.report.create({
       data: {
         submitterId: session.user.id,
         targetId: profile.userId,
         reason: parsed.data.reason,
         details: parsed.data.details || null,
+        connectionId,
       },
     });
 

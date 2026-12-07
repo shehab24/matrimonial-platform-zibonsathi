@@ -134,7 +134,7 @@ export async function getIgnoredProfiles() {
                 division: true,
                 district: true,
                 photos: {
-                  where: { isPrimary: true },
+                  where: { status: 'APPROVED' }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
                   take: 1,
                   select: { url: true },
                 },

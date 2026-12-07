@@ -1,5 +1,5 @@
-import { PageSkeleton } from '@/components/ui/page-skeleton';
+import { BrandLoader } from '@/components/ui/brand-loader';
 
 export default function Loading() {
-  return <PageSkeleton />;
+  return <BrandLoader className="min-h-[60vh]" />;
 }

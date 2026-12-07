@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { useState, useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useTranslations } from 'next-intl';
@@ -101,7 +102,7 @@ export default function MessagesPage() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center py-24"><p className="text-gray-500">{tc('loading')}</p></div>;
+    return <BrandLoader />;
   }
 
   return (

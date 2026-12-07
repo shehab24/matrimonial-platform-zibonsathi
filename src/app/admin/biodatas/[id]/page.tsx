@@ -5,6 +5,7 @@ import { ArrowLeft, ExternalLink, Pencil, User } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { BiodataReviewActions } from '@/components/admin/biodata-review-actions';
 import { DeleteBiodataButton } from '@/components/admin/delete-biodata-button';
+import { AdminPhotos, VerificationEditor } from '@/components/admin/verification-editor';
 import { GENDER_LABELS, MARITAL_LABELS, STATUS_LABELS, STATUS_STYLES, bnDate, bnNumber } from '@/lib/admin-labels';
 import { biodataHref } from '@/lib/biodata-url';
 import { formatHeight } from '@/lib/constants';
@@ -39,7 +40,7 @@ export default async function AdminBiodataDetailPage({ params }: { params: Promi
     where: { OR: [{ oderId: id }, { id }] },
     include: {
       user: { select: { id: true, email: true, name: true, createdAt: true, isSuspended: true, emailVerified: true } },
-      photos: true,
+      photos: { orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] },
     },
   });
   if (!p) notFound();
@@ -61,7 +62,7 @@ export default async function AdminBiodataDetailPage({ params }: { params: Promi
         <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-green-700 bg-green-50">
           {p.photos[0] ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.photos[0].url} alt="" className="h-full w-full object-cover" />
+            <img src={`${p.photos.find(ph => ph.isPrimary)?.url ?? p.photos[0].url}?s=thumb`} alt="" className="h-full w-full object-cover" />
           ) : (
             <User className="h-8 w-8 text-green-700" />
           )}
@@ -135,6 +136,10 @@ export default async function AdminBiodataDetailPage({ params }: { params: Promi
               <DeleteBiodataButton profileId={p.id} label={p.oderId ?? p.displayName} redirectTo="/admin/biodatas" className="w-full" />
             </div>
           </div>
+
+          <VerificationEditor profileId={p.id} verifiedAt={p.verifiedAt} />
+
+          <AdminPhotos photos={p.photos.map(ph => ({ id: ph.id, url: ph.url, isPrimary: ph.isPrimary, status: ph.status }))} />
 
           <Section compact title="যোগাযোগ (শুধু অ্যাডমিন)" rows={[
             ['মোবাইল', p.phoneNumber],

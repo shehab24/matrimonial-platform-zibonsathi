@@ -138,7 +138,7 @@ export async function getFavorites() {
                 occupation: true,
                 maritalStatus: true,
                 photos: {
-                  where: { isPrimary: true },
+                  where: { status: 'APPROVED' }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
                   take: 1,
                   select: { url: true },
                 },
@@ -186,7 +186,7 @@ export async function getWhoLikedMe() {
                 occupation: true,
                 maritalStatus: true,
                 photos: {
-                  where: { isPrimary: true },
+                  where: { status: 'APPROVED' }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
                   take: 1,
                   select: { url: true },
                 },

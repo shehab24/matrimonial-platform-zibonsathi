@@ -7,16 +7,18 @@ import { browseProfiles } from '@/actions/browse';
 import { Button } from '@/components/ui/button';
 import { AGE_MAX, AGE_MIN, BiodataFilters, EMPTY_FILTERS, countActiveFilters, filtersFromParams, filtersToParams, type BrowseFilterState } from '@/components/browse/biodata-filters';
 import { BiodataListCard, type BrowseProfile } from '@/components/browse/biodata-list-card';
-import { User, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
+import { Pagination as PaginationNav } from '@/components/browse/pagination';
+import { User, SlidersHorizontal, X } from 'lucide-react';
 
 interface Pagination {
   page: number;
+  pageSize: number;
   totalPages: number;
   total: number;
 }
 
 // Columns keep each card at roughly 360px+ wide; the sidebar takes 320px from lg up
-const GRID = 'grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 min-[94rem]:grid-cols-3';
+const GRID = 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 min-[100rem]:grid-cols-4';
 
 const SORTS = ['default', 'newest', 'oldest'] as const;
 
@@ -37,7 +39,7 @@ function BrowseContent() {
   const opt = (value: string | null) => (value && to.has(value) ? to(value) : value);
   const router = useRouter();
   const [profiles, setProfiles] = useState<BrowseProfile[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({ page: 1, totalPages: 1, total: 0 });
+  const [pagination, setPagination] = useState<Pagination>({ page: 1, totalPages: 1, total: 0, pageSize: 12 });
   // Start in the loading state so the empty "no profiles" message doesn't flash before the first fetch
   const [isLoading, setIsLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -138,7 +140,7 @@ function BrowseContent() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
         {/* Filter Sidebar (desktop) */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 flex h-[calc(100vh-7.5rem)] max-h-[860px] flex-col overflow-hidden rounded-2xl border border-gray-200 shadow-sm shadow-gray-900/5">
+          <div className="sticky top-24 flex h-[calc(100vh-7.5rem)] max-h-[860px] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_8px_30px_rgba(16,24,40,0.06)] ring-1 ring-gray-200">
             <BiodataFilters value={draft} onChange={setDraft} onApply={applyDraft} onReset={resetAll} className="min-h-0 flex-1" />
           </div>
         </aside>
@@ -200,7 +202,7 @@ function BrowseContent() {
           {isLoading ? (
             <div className={GRID}>
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-[196px] rounded-2xl bg-gray-100 animate-pulse" />
+                <div key={i} className="h-[400px] rounded-2xl bg-gray-100 animate-pulse" />
               ))}
             </div>
           ) : profiles.length === 0 ? (
@@ -215,20 +217,13 @@ function BrowseContent() {
                 {profiles.map(profile => <BiodataListCard key={profile.id} profile={profile} />)}
               </div>
 
-              {/* Pagination */}
-              {pagination.totalPages > 1 && (
-                <div className="flex items-center justify-center gap-3 mt-8">
-                  <Button variant="outline" size="sm" disabled={pagination.page <= 1} onClick={() => changePage(pagination.page - 1)}>
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <span className="text-sm text-gray-600">
-                    {t('pageOf', { page: pagination.page, total: pagination.totalPages })}
-                  </span>
-                  <Button variant="outline" size="sm" disabled={pagination.page >= pagination.totalPages} onClick={() => changePage(pagination.page + 1)}>
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
+              <PaginationNav
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                total={pagination.total}
+                pageSize={pagination.pageSize}
+                onChange={changePage}
+              />
             </>
           )}
         </div>

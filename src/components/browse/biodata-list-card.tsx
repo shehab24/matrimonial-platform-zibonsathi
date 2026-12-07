@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { ArrowRight, CalendarDays, Ruler, MapPin, CircleDot, Palette, Briefcase, Heart } from 'lucide-react';
+import { ArrowRight, CalendarDays, Ruler, MapPin, CircleDot, Palette, Briefcase, Heart, BadgeCheck, CameraOff, Sparkles } from 'lucide-react';
+import { photoSrc } from '@/lib/photo-url';
+import { LastActive } from '@/components/ui/last-active';
 import { toggleFavorite } from '@/actions/favorite';
 import { toast } from '@/hooks/use-toast';
 import { GenderAvatar } from '@/components/ui/gender-avatar';
@@ -27,6 +29,9 @@ export interface BrowseProfile {
   maritalStatus: string | null;
   isFavorite: boolean;
   photos: { url: string }[];
+  verified?: boolean;
+  matchScore?: number | null;
+  lastActiveAt?: string | Date | null;
 }
 
 function calcAge(dob: string | null): number | null {
@@ -34,7 +39,7 @@ function calcAge(dob: string | null): number | null {
   return new Date().getFullYear() - new Date(dob).getFullYear();
 }
 
-/** Browse-grid card: avatar and biodata no. on the left, key facts on the right. */
+/** Browse-grid card: photo on top, biodata no., last active and key facts below. */
 export function BiodataListCard({ profile }: { profile: BrowseProfile }) {
   const t = useTranslations('browse');
   const tc = useTranslations('common');
@@ -93,54 +98,84 @@ export function BiodataListCard({ profile }: { profile: BrowseProfile }) {
     setSaving(false);
   };
 
-  const viewButton = (
-    <Link
-      href={href}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-green-50 px-3.5 py-1.5 text-[13px] font-bold text-green-800 transition-colors group-hover:bg-green-700 group-hover:text-white"
-    >
-      {t('viewBiodata')}
-      <ArrowRight className="h-3.5 w-3.5" />
-    </Link>
+  const hasPhoto = !!profile.photos?.[0];
+  const [ageRow, heightRow, locationRow, fourthRow, maritalRow] = rows;
+  const fact = ({ icon: Icon, text }: (typeof rows)[number], wide?: boolean) => (
+    <li className={cn('flex min-w-0 items-center gap-2 text-[13.5px] text-gray-800', wide && 'col-span-2')}>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-700">
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+      <span className={cn('min-w-0 truncate', !text && 'text-gray-400')}>{text ?? t('notMentioned')}</span>
+    </li>
   );
 
   return (
-    <div className="group relative flex overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm shadow-gray-900/5 transition-all hover:-translate-y-0.5 hover:border-green-200 hover:shadow-lg hover:shadow-green-900/10">
-      <Link href={href} className="flex w-[122px] shrink-0 flex-col items-center justify-center gap-3 border-r border-gray-100 bg-gray-50/80 px-3 py-5">
-        {profile.photos?.[0] ? (
-          <img src={profile.photos[0].url} alt="" className="h-[76px] w-[76px] rounded-full object-cover ring-1 ring-green-700/40 ring-offset-2 ring-offset-white" />
-        ) : (
-          <GenderAvatar gender={profile.gender} className="h-[76px] w-[76px]" />
-        )}
-        {profile.oderId && (
-          <span className="whitespace-nowrap rounded-full bg-gray-200/70 px-2.5 py-1 text-[12px] font-medium tracking-wide text-gray-700">
-            {profile.oderId}
+    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm shadow-gray-900/5 transition-all hover:-translate-y-0.5 hover:border-green-200 hover:shadow-lg hover:shadow-green-900/10">
+      {/* Top: photo (or silhouette) on a soft band, with the match score and favourite over it */}
+      <Link href={href} className="relative flex h-40 items-center justify-center bg-gradient-to-br from-green-50 via-emerald-50 to-white">
+        <span className="relative">
+          {hasPhoto ? (
+            // Blurred unless this viewer may see it: /api/photo decides
+            <img src={photoSrc(profile.photos[0].url, 'thumb')} alt="" draggable={false} className="h-28 w-28 select-none rounded-full object-cover shadow-md ring-4 ring-white" />
+          ) : (
+            <GenderAvatar gender={profile.gender} className="h-28 w-28 bg-white shadow-md ring-4 ring-white" />
+          )}
+          {!hasPhoto && (
+            <span title={t('noPhoto')} className="absolute bottom-0.5 left-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-white text-gray-400 shadow-sm ring-1 ring-gray-200">
+              <CameraOff className="h-3.5 w-3.5" />
+              <span className="sr-only">{t('noPhoto')}</span>
+            </span>
+          )}
+          {profile.verified && (
+            <span title={t('verified')} className="absolute bottom-0.5 right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-white text-green-700 shadow-sm">
+              <BadgeCheck className="h-6 w-6" />
+            </span>
+          )}
+        </span>
+        {profile.matchScore != null && (
+          <span title={t('matchTitle')} className={cn(
+            'absolute left-3 top-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold shadow-sm',
+            profile.matchScore >= 75 ? 'bg-green-600 text-white' : profile.matchScore >= 50 ? 'bg-amber-500 text-white' : 'bg-white text-gray-600 ring-1 ring-gray-200'
+          )}>
+            <Sparkles className="h-3.5 w-3.5" />{t('match', { score: format.number(profile.matchScore) })}
           </span>
         )}
       </Link>
+      <button
+        type="button"
+        onClick={onFavorite}
+        disabled={saving}
+        aria-pressed={isFavorite}
+        aria-label={isFavorite ? t('removeFavorite') : t('addFavorite')}
+        className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-gray-500 shadow-sm transition-colors hover:text-red-500 disabled:opacity-50"
+      >
+        <Heart className={cn('h-[18px] w-[18px]', isFavorite && 'fill-red-500 text-red-500')} />
+      </button>
 
-      <div className="flex min-w-0 flex-1 flex-col py-4 pl-4 pr-3">
-        <button
-          type="button"
-          onClick={onFavorite}
-          disabled={saving}
-          aria-pressed={isFavorite}
-          aria-label={isFavorite ? t('removeFavorite') : t('addFavorite')}
-          className="absolute right-3 top-3 rounded-full p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
-        >
-          <Heart className={cn('h-[18px] w-[18px]', isFavorite && 'fill-red-500 text-red-500')} />
-        </button>
+      {/* Bottom: who, when they were last here, key facts, and the way in */}
+      <div className="flex flex-1 flex-col px-4 pb-4 pt-3">
+        <div className="text-center">
+          {profile.oderId && <Link href={href} className="text-[17px] font-bold tracking-wide text-gray-900 hover:text-green-700">{profile.oderId}</Link>}
+          <div className="mt-0.5 flex h-5 justify-center">
+            <LastActive at={profile.lastActiveAt} compact className="text-[12px] text-gray-500" />
+          </div>
+        </div>
 
-        <ul className="space-y-2">
-          {rows.map(({ icon: Icon, text }, i) => (
-            <li key={i} className={cn('flex items-center gap-2.5 text-[14px] text-gray-800', i < rows.length - 1 && 'pr-7')}>
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-700">
-                <Icon className="h-3.5 w-3.5" />
-              </span>
-              <span className={cn('min-w-0 flex-1 truncate', !text && 'text-gray-400')}>{text ?? t('notMentioned')}</span>
-              {i === rows.length - 1 && viewButton}
-            </li>
-          ))}
+        <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-gray-100 pt-3">
+          {fact(ageRow)}
+          {fact(heightRow)}
+          {fact(fourthRow)}
+          {fact(maritalRow)}
+          {fact(locationRow, true)}
         </ul>
+
+        <Link
+          href={href}
+          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-green-50 py-2.5 text-[14px] font-bold text-green-800 transition-colors group-hover:bg-green-700 group-hover:text-white"
+        >
+          {t('viewBiodata')}
+          <ArrowRight className="h-4 w-4" />
+        </Link>
       </div>
     </div>
   );

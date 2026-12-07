@@ -83,14 +83,15 @@ export function BiodataFilters({ value, onChange, onApply, onReset, onClose, cla
   const toggleSection = (id: SectionId) => setOpen(o => ({ ...o, [id]: !o[id] }));
 
   const checks = (key: ListKey, items: readonly string[], label: (v: string) => string) => (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+    <div className="flex flex-wrap gap-2">
       {items.map(item => (
-        <CheckOption key={item} checked={value[key].includes(item)} onChange={() => toggle(key, item)}>
+        <ChipOption key={item} checked={value[key].includes(item)} onChange={() => toggle(key, item)}>
           {label(item)}
-        </CheckOption>
+        </ChipOption>
       ))}
     </div>
   );
+  const picked = (...keys: ListKey[]) => keys.reduce((n, k) => n + value[k].length, 0);
 
   // Empty bounds mean "no limit", shown as the slider's ends (18 and 60+)
   const ageLo = Number(value.ageMin) || AGE_MIN;
@@ -105,18 +106,24 @@ export function BiodataFilters({ value, onChange, onApply, onReset, onClose, cla
 
   return (
     <div className={cn('flex flex-col bg-white', className)}>
-      <div className="relative flex items-center justify-center border-b border-gray-200 bg-gray-50/70 px-4 py-3.5">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-gray-900">
-          <SlidersHorizontal className="h-[18px] w-[18px] text-green-700" />
-          {t('allFilters')}
-          {activeCount > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-700 px-1.5 text-[11px] font-semibold text-white">
-              {format.number(activeCount)}
-            </span>
-          )}
-        </h2>
+      <div className="relative flex items-center gap-3 overflow-hidden bg-gradient-to-br from-green-700 via-green-700 to-emerald-600 px-4 py-4 text-white">
+        <span className="pointer-events-none absolute -right-6 -top-10 h-28 w-28 rounded-full bg-white/10" aria-hidden />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+          <SlidersHorizontal className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[16px] font-semibold tracking-tight">{t('allFilters')}</h2>
+          <p className="text-[12px] text-green-50/80">
+            {activeCount > 0 ? t('filtersActive', { count: activeCount }) : t('filtersHint')}
+          </p>
+        </div>
+        {activeCount > 0 && !onClose && (
+          <button type="button" onClick={onReset} className="relative rounded-lg px-2 py-1 text-[12px] font-medium text-white/90 hover:bg-white/10 hover:text-white">
+            {t('clearAll')}
+          </button>
+        )}
         {onClose && (
-          <button type="button" onClick={onClose} aria-label={t('closeFilters')} className="absolute right-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100">
+          <button type="button" onClick={onClose} aria-label={t('closeFilters')} className="relative rounded-full p-1.5 text-white/90 hover:bg-white/15">
             <X className="h-5 w-5" />
           </button>
         )}
@@ -127,14 +134,27 @@ export function BiodataFilters({ value, onChange, onApply, onReset, onClose, cla
         onSubmit={e => { e.preventDefault(); onApply(); }}
       >
         <div className="flex-1 overflow-y-auto overscroll-contain [scrollbar-color:var(--color-gray-300)_transparent] [scrollbar-width:thin]">
-          <Section title={t('sectionPrimary')} icon={Layers} open={open.primary} onToggle={() => toggleSection('primary')}>
+          <Section title={t('sectionPrimary')} icon={Layers} open={open.primary} count={picked('maritalStatus') + (value.gender ? 1 : 0) + (value.biodataNo ? 1 : 0) + (value.ageMin || value.ageMax ? 1 : 0)} onToggle={() => toggleSection('primary')}>
             <Field label={t('biodataNo')}>
-              <TextInput value={value.biodataNo} onChange={v => set('biodataNo', v)} placeholder={t('biodataNoPlaceholder')} />
+              <TextInput icon={Search} value={value.biodataNo} onChange={v => set('biodataNo', v)} placeholder={t('biodataNoPlaceholder')} />
             </Field>
             <Field label={t('lookingFor')}>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-                <CheckOption round checked={value.gender === 'MALE'} onChange={() => set('gender', value.gender === 'MALE' ? '' : 'MALE')}>{tc('groom')}</CheckOption>
-                <CheckOption round checked={value.gender === 'FEMALE'} onChange={() => set('gender', value.gender === 'FEMALE' ? '' : 'FEMALE')}>{tc('bride')}</CheckOption>
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1" role="radiogroup">
+                {([['', t('anyGender')], ['MALE', tc('groom')], ['FEMALE', tc('bride')]] as const).map(([g, label]) => (
+                  <button
+                    key={g || 'any'}
+                    type="button"
+                    role="radio"
+                    aria-checked={value.gender === g}
+                    onClick={() => set('gender', g)}
+                    className={cn(
+                      'h-9 rounded-lg text-[14px] font-medium transition-all',
+                      value.gender === g ? 'bg-white text-green-800 shadow-sm ring-1 ring-gray-200' : 'text-gray-500 hover:text-gray-800'
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </Field>
             <Field label={t('maritalStatus')}>
@@ -164,48 +184,48 @@ export function BiodataFilters({ value, onChange, onApply, onReset, onClose, cla
             </Field>
           </Section>
 
-          <Section title={t('sectionAddress')} icon={MapPin} open={open.address} onToggle={() => toggleSection('address')}>
+          <Section title={t('sectionAddress')} icon={MapPin} open={open.address} count={picked('division') + (value.district ? 1 : 0)} onToggle={() => toggleSection('address')}>
             <Field label={t('division')}>
               {checks('division', DIVISIONS, v => td(v))}
             </Field>
             <Field label={t('district')}>
-              <TextInput value={value.district} onChange={v => set('district', v)} placeholder={t('districtPlaceholder')} />
+              <TextInput icon={MapPin} value={value.district} onChange={v => set('district', v)} placeholder={t('districtPlaceholder')} />
             </Field>
           </Section>
 
-          <Section title={t('sectionEducation')} icon={GraduationCap} open={open.education} onToggle={() => toggleSection('education')}>
+          <Section title={t('sectionEducation')} icon={GraduationCap} open={open.education} count={picked('education')} onToggle={() => toggleSection('education')}>
             {checks('education', EDUCATION_OPTIONS, v => to(v))}
           </Section>
 
-          <Section title={t('sectionProfession')} icon={Briefcase} open={open.profession} onToggle={() => toggleSection('profession')}>
+          <Section title={t('sectionProfession')} icon={Briefcase} open={open.profession} count={picked('occupation')} onToggle={() => toggleSection('profession')}>
             {checks('occupation', OCCUPATION_OPTIONS, v => to(v))}
           </Section>
 
-          <Section title={t('sectionPersonal')} icon={User} open={open.personal} onToggle={() => toggleSection('personal')}>
+          <Section title={t('sectionPersonal')} icon={User} open={open.personal} count={picked('mazhab')} onToggle={() => toggleSection('personal')}>
             <Field label={t('mazhab')}>
               {checks('mazhab', MAZHAB_OPTIONS, v => to(v))}
             </Field>
           </Section>
 
-          <Section title={t('sectionOthers')} icon={LayoutGrid} open={open.others} onToggle={() => toggleSection('others')} last>
+          <Section title={t('sectionOthers')} icon={LayoutGrid} open={open.others} count={picked('familyStatus')} onToggle={() => toggleSection('others')} last>
             <Field label={t('familyStatus')}>
               {checks('familyStatus', FAMILY_STATUS_OPTIONS, v => to(v))}
             </Field>
           </Section>
         </div>
 
-        <div className="flex shrink-0 gap-2.5 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="flex shrink-0 gap-2.5 border-t border-gray-100 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(16,24,40,0.04)]">
           <button
             type="button"
             onClick={onReset}
-            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-300 text-[14px] font-semibold text-red-600 transition-colors hover:bg-red-50"
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gray-200 text-[14px] font-semibold text-gray-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
           >
             <RotateCcw className="h-4 w-4" />
             {t('clearFilters')}
           </button>
           <button
             type="submit"
-            className="flex h-11 flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-green-700 text-[14px] font-semibold text-white shadow-sm shadow-green-900/20 transition-colors hover:bg-green-800 active:scale-[0.98]"
+            className="flex h-11 flex-[1.6] items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-green-700 to-emerald-600 text-[14px] font-semibold text-white shadow-md shadow-green-900/20 transition-all hover:from-green-800 hover:to-emerald-700 active:scale-[0.98]"
           >
             <Search className="h-4 w-4" />
             {t('searchBiodata')}
@@ -216,29 +236,34 @@ export function BiodataFilters({ value, onChange, onApply, onReset, onClose, cla
   );
 }
 
-function Section({ title, icon: Icon, open, onToggle, last, children }: {
+function Section({ title, icon: Icon, open, onToggle, count = 0, last, children }: {
   title: string;
   icon: React.ComponentType<{ className?: string }>;
   open: boolean;
   onToggle: () => void;
+  count?: number;
   last?: boolean;
   children: React.ReactNode;
 }) {
+  const format = useFormatter();
   return (
-    <div className={cn(!last && 'border-b border-gray-200')}>
+    <div className={cn(!last && 'border-b border-gray-100')}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors hover:bg-gray-50"
+        className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-gray-50/80"
       >
-        <span className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-gray-900">
-          <Icon className="h-[18px] w-[18px] text-green-700" />
-          {title}
+        <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors', open || count ? 'bg-green-700 text-white' : 'bg-green-50 text-green-700')}>
+          <Icon className="h-4 w-4" />
         </span>
+        <span className="flex-1 text-[15px] font-semibold tracking-tight text-gray-900">{title}</span>
+        {count > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-100 px-1.5 text-[11px] font-bold text-green-800">{format.number(count)}</span>
+        )}
         <ChevronDown className={cn('h-4 w-4 text-gray-400 transition-transform duration-200', open && 'rotate-180')} />
       </button>
-      {open && <div className="space-y-5 px-4 pb-5 pt-0.5">{children}</div>}
+      {open && <div className="space-y-5 px-4 pb-5 pt-1 animate-in fade-in slide-in-from-top-1 duration-200">{children}</div>}
     </div>
   );
 }
@@ -246,47 +271,52 @@ function Section({ title, icon: Icon, open, onToggle, last, children }: {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-3">
-      <p className="text-[13px] font-medium text-gray-500">{label}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-gray-400">{label}</p>
       {children}
     </div>
   );
 }
 
-function TextInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+function TextInput({ value, onChange, placeholder, icon: Icon }: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
   return (
-    <input
-      type="text"
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      placeholder={placeholder}
-      className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-[14px] text-gray-900 placeholder:text-gray-400 outline-none transition-shadow focus:border-green-700 focus:ring-4 focus:ring-green-700/10"
-    />
+    <div className="relative">
+      {Icon && <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />}
+      <input
+        type="text"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={cn(
+          'h-11 w-full rounded-xl border border-gray-200 bg-gray-50/60 pr-3.5 text-[14px] text-gray-900 placeholder:text-gray-400 outline-none transition-all focus:border-green-700 focus:bg-white focus:ring-4 focus:ring-green-700/10',
+          Icon ? 'pl-10' : 'pl-3.5'
+        )}
+      />
+    </div>
   );
 }
 
-function CheckOption({ checked, onChange, round, children }: {
-  checked: boolean;
-  onChange: () => void;
-  round?: boolean;
-  children: React.ReactNode;
-}) {
+/** A pill that toggles one option of a multi-select filter */
+function ChipOption({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: React.ReactNode }) {
   return (
-    <label className="group flex cursor-pointer select-none items-center gap-2.5 text-[14px] leading-snug text-gray-700">
-      <input type="checkbox" checked={checked} onChange={onChange} className="peer sr-only" />
-      <span
-        aria-hidden
-        className={cn(
-          'flex h-[18px] w-[18px] shrink-0 items-center justify-center border transition-colors peer-focus-visible:ring-4 peer-focus-visible:ring-green-700/15',
-          round ? 'rounded-full' : 'rounded-[5px]',
-          checked ? 'border-green-700 bg-green-700' : 'border-gray-300 bg-white group-hover:border-green-600'
-        )}
-      >
-        {checked && (round
-          ? <span className="h-1.5 w-1.5 rounded-full bg-white" />
-          : <Check className="h-3 w-3 text-white" strokeWidth={3} />)}
-      </span>
-      <span className={cn(checked && 'font-medium text-gray-900')}>{children}</span>
-    </label>
+    <button
+      type="button"
+      onClick={onChange}
+      aria-pressed={checked}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-all active:scale-[0.97]',
+        checked
+          ? 'border-green-700 bg-green-700 font-medium text-white shadow-sm shadow-green-900/20'
+          : 'border-gray-200 bg-white text-gray-700 hover:border-green-400 hover:text-green-800'
+      )}
+    >
+      {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+      {children}
+    </button>
   );
 }
 

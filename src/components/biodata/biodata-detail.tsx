@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -17,12 +18,17 @@ import { cn } from '@/lib/utils';
 import {
   User, MapPin, GraduationCap, Phone, Users, BookOpen, ArrowLeft, Ban, Heart, Share2, Briefcase,
   CircleDot, CalendarDays, Cake, Ruler, Weight, Palette, MessageCircle, Send, Loader2, Flag, Gem, HeartHandshake, AlertTriangle, Pencil, Quote, Coins,
+  Lock, CameraOff, PhoneOff,
 } from 'lucide-react';
 import { toggleFavorite, checkFavoriteStatus } from '@/actions/favorite';
 import { toggleIgnore, checkIgnoreStatus } from '@/actions/ignore';
 import { sendConnectionRequest, checkConnectionStatus } from '@/actions/connection';
 import { reportProfile } from '@/actions/report';
 import { REPORT_REASONS, formatHeight } from '@/lib/constants';
+import { photoSrc } from '@/lib/photo-url';
+import { LastActive } from '@/components/ui/last-active';
+import { MatchSection, PhotoGallery, VerifiedBadge, type PhotoAccess } from '@/components/biodata/biodata-extras';
+import type { PartnerExpectations } from '@/lib/match-score';
 
 interface ProfileData {
   id: string;
@@ -57,6 +63,24 @@ interface ProfileData {
   aboutMe: string | null;
   partnerPreferences: string | null;
   photos: { url: string; isPrimary: boolean }[];
+  photoAccess: PhotoAccess | null;
+  verified: boolean;
+  lastActiveAt: string | null;
+  matchScore: number | null;
+  matchBreakdown: { key: string; fit: number }[] | null;
+  matchHint: 'LOGIN' | 'NO_BIODATA' | 'NO_EXPECTATIONS' | null;
+  matchExpectations: PartnerExpectations | null;
+  theirMatchScore: number | null;
+  partnerAgeMin: number | null;
+  partnerAgeMax: number | null;
+  partnerHeightMin: number | null;
+  partnerHeightMax: number | null;
+  partnerEducation: string | null;
+  partnerMaritalStatuses: string[];
+  partnerDivisions: string[];
+  partnerPrayer: string | null;
+  partnerMazhab: string | null;
+  canReportFakeContact: boolean;
   phoneNumber: string | null;
   guardianPhone: string | null;
   contactEmail: string | null;
@@ -89,6 +113,7 @@ export function BiodataDetail({ slug }: { slug: string }) {
   const tm = useTranslations('maritalStatus');
   const td = useTranslations('divisions');
   const to = useTranslations('options');
+  const tp = useTranslations('partnerForm');
   const format = useFormatter();
   // Translate stored Bengali option values for display; free text is shown as entered
   const opt = (value: string | null) => (value && to.has(value) ? to(value) : value);
@@ -111,6 +136,13 @@ export function BiodataDetail({ slug }: { slug: string }) {
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState<string>('');
   const [reportDetails, setReportDetails] = useState('');
+
+  // Re-read the biodata (after a connection or photo request changes what this viewer may see)
+  const reloadProfile = async () => {
+    const res = await fetch(`/api/profile/${encodeURIComponent(slug)}`).catch(() => null);
+    const data = res?.ok ? await res.json() : null;
+    if (data?.profile) setProfile(data.profile);
+  };
 
   useEffect(() => {
     async function fetchProfile() {
@@ -195,10 +227,8 @@ export function BiodataDetail({ slug }: { slug: string }) {
     if (result.success) {
       setConnectionStatus('PENDING');
       setCreditBalance((b) => (b === null ? b : Math.max(0, b - 1)));
-      // The credit unlocks the contact right away; reload so the numbers appear
-      const res = await fetch(`/api/profile/${encodeURIComponent(slug)}`).catch(() => null);
-      const data = res?.ok ? await res.json() : null;
-      if (data?.profile) setProfile(data.profile);
+      // The credit unlocks the contact (and public photos) right away; reload so they appear
+      await reloadProfile();
       toast({ variant: 'success', title: t('requestSentToast') });
     } else {
       toast({ variant: 'destructive', title: tc('error'), description: result.error });
@@ -221,8 +251,9 @@ export function BiodataDetail({ slug }: { slug: string }) {
     }
   };
 
-  const openReport = () => {
+  const openReport = (reason = '') => {
     if (requireLogin()) return;
+    setReportReason(reason);
     setReportOpen(true);
   };
 
@@ -231,7 +262,12 @@ export function BiodataDetail({ slug }: { slug: string }) {
     setActionLoading('report');
     const result = await reportProfile({ profileId, reason: reportReason, details: reportDetails });
     if (result.success) {
-      toast({ variant: 'success', title: t('reportSent'), description: t('reportSentBody') });
+      toast({
+        variant: 'success',
+        title: t('reportSent'),
+        description: reportReason === 'FAKE_CONTACT' ? t('fakeContactSentBody') : t('reportSentBody'),
+      });
+      if (reportReason === 'FAKE_CONTACT') setProfile(p => (p ? { ...p, canReportFakeContact: false } : p));
       setReportOpen(false);
       setReportReason('');
       setReportDetails('');
@@ -243,10 +279,7 @@ export function BiodataDetail({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-16 text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-green-600 mx-auto" />
-        <p className="mt-4 text-gray-500">{t('loading')}</p>
-      </div>
+      <BrandLoader label={t('loading')} className="min-h-[60vh]" />
     );
   }
 
@@ -270,6 +303,45 @@ export function BiodataDetail({ slug }: { slug: string }) {
   const height = profile.heightInches ? formatHeight(profile.heightInches, (n) => format.number(n)) : null;
   const weight = profile.weightKg ? t('kg', { weight: profile.weightKg }) : null;
   const longText = (text: string | null) => text && <span className="whitespace-pre-wrap leading-relaxed">{text}</span>;
+
+  // "22 – 28 years", "at least 5' 4\"", ...: one way of writing an expected range everywhere on the page
+  const range = (min: number | null, max: number | null, fmt: (n: number) => string) =>
+    min !== null && max !== null ? (min === max ? fmt(min) : tp('range', { min: fmt(min), max: fmt(max) }))
+      : min !== null ? tp('atLeast', { value: fmt(min) })
+      : max !== null ? tp('atMost', { value: fmt(max) })
+      : null;
+  const fmtAge = (n: number) => tc('years', { age: n });
+  const fmtHeight = (n: number) => formatHeight(n, (x) => format.number(x));
+  const divisionName = (d: string) => (td.has(d) ? td(d) : d);
+  /** One expected-partner point, written out */
+  const expectation = (key: string, e: PartnerExpectations): string | null => {
+    switch (key) {
+      case 'age': return range(e.partnerAgeMin, e.partnerAgeMax, fmtAge);
+      case 'height': return range(e.partnerHeightMin, e.partnerHeightMax, fmtHeight);
+      case 'education': return e.partnerEducation ? tp('atLeast', { value: opt(e.partnerEducation) ?? '' }) : null;
+      case 'maritalStatus': return e.partnerMaritalStatuses.length ? e.partnerMaritalStatuses.map(m => tm(m)).join(', ') : null;
+      case 'location': return e.partnerDivisions.length ? e.partnerDivisions.map(divisionName).join(', ') : null;
+      case 'prayer': return opt(e.partnerPrayer);
+      case 'mazhab': return opt(e.partnerMazhab);
+      default: return null;
+    }
+  };
+  /** The same point about this biodata */
+  const fact = (key: string): string | null => {
+    switch (key) {
+      case 'age': return age === null ? null : fmtAge(age);
+      case 'height': return height;
+      case 'education': return opt(profile.education);
+      case 'maritalStatus': return profile.maritalStatus ? tm(profile.maritalStatus) : null;
+      case 'location': return division;
+      case 'prayer': return opt(profile.prayerHabit);
+      case 'mazhab': return opt(profile.mazhab);
+      default: return null;
+    }
+  };
+  const matchRows = profile.matchBreakdown && profile.matchExpectations
+    ? profile.matchBreakdown.map(b => ({ ...b, want: expectation(b.key, profile.matchExpectations!), have: fact(b.key) }))
+    : null;
 
   const facts: { icon: React.ComponentType<{ className?: string }>; label: string; value: string | null }[] = [
     { icon: CircleDot, label: t('maritalStatus'), value: profile.maritalStatus ? tm(profile.maritalStatus) : null },
@@ -356,7 +428,12 @@ export function BiodataDetail({ slug }: { slug: string }) {
     {
       icon: HeartHandshake,
       title: t('partnerSection'),
-      rows: [{ label: t('partnerPreferences'), value: longText(profile.partnerPreferences) }],
+      rows: [
+        ...(['age', 'height', 'education', 'maritalStatus', 'location', 'prayer', 'mazhab'] as const).map(key => ({
+          label: tp(key), value: expectation(key, profile),
+        })),
+        { label: t('partnerPreferences'), value: longText(profile.partnerPreferences) },
+      ],
     },
   ];
 
@@ -423,12 +500,25 @@ export function BiodataDetail({ slug }: { slug: string }) {
             <div className="h-20 bg-gradient-to-br from-green-800 via-green-700 to-emerald-600" />
             <div className="-mt-12 flex flex-col items-center px-5 pb-5">
               {primaryPhoto ? (
-                <img src={primaryPhoto.url} alt="" className="h-24 w-24 rounded-full object-cover ring-4 ring-white" />
+                <div className="relative">
+                  {/* Blurred for viewers without access: the image route decides, not this page */}
+                  <img src={photoSrc(primaryPhoto.url, 'thumb')} alt="" draggable={false} className="h-24 w-24 select-none rounded-full object-cover ring-4 ring-white" />
+                  {profile.photoAccess !== 'ALLOWED' && (
+                    <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-green-700 text-white ring-2 ring-white">
+                      <Lock className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </div>
               ) : (
                 <GenderAvatar gender={profile.gender} className="h-24 w-24 ring-4 ring-offset-0 ring-white" />
               )}
+              {!primaryPhoto && (
+                <p className="mt-2 flex items-center gap-1 text-[12px] text-gray-400"><CameraOff className="h-3.5 w-3.5" />{t('noPhoto')}</p>
+              )}
               <p className="mt-3 text-[13px] text-gray-500">{t('biodataNo')}</p>
               <p className="text-2xl font-bold tracking-wide text-gray-900">{profile.oderId ?? '—'}</p>
+              <LastActive at={profile.lastActiveAt} className="mt-2 rounded-full bg-gray-100 px-3 py-1 text-[12px] font-medium text-gray-600" />
+              {profile.verified && <VerifiedBadge className="mt-3" />}
 
               <dl className="mt-4 w-full divide-y divide-gray-100 border-t border-gray-100">
                 {facts.filter(f => f.value).map(({ icon: Icon, label, value }) => (
@@ -483,7 +573,7 @@ export function BiodataDetail({ slug }: { slug: string }) {
                   {connectButton()}
                   <button
                     type="button"
-                    onClick={openReport}
+                    onClick={() => openReport()}
                     className="mx-auto flex items-center gap-1.5 text-[12px] text-gray-400 transition-colors hover:text-red-600"
                   >
                     <Flag className="h-3.5 w-3.5" />
@@ -503,6 +593,25 @@ export function BiodataDetail({ slug }: { slug: string }) {
 
         {/* Details */}
         <div className="space-y-5">
+          {!profile.isOwn && (
+            <MatchSection
+              score={profile.matchScore ?? null}
+              rows={matchRows}
+              theirScore={profile.theirMatchScore ?? null}
+              hint={profile.matchHint ?? null}
+              loginHref={loginHref}
+            />
+          )}
+          {profile.photos.length > 0 && profile.photoAccess && (
+            <PhotoGallery
+              profileId={profile.id}
+              photos={profile.photos}
+              access={profile.photoAccess}
+              loginHref={loginHref}
+              creditsHref={creditsHref}
+              onRequested={reloadProfile}
+            />
+          )}
           {sections.map(section => (
             <DetailSection key={section.title} icon={section.icon} title={section.title} rows={section.rows} />
           ))}
@@ -527,6 +636,16 @@ export function BiodataDetail({ slug }: { slug: string }) {
                   <div className="mx-auto mt-4 max-w-xs">{connectButton()}</div>
                 </div>
               )}
+              {profile.canReportFakeContact && (
+                <button
+                  type="button"
+                  onClick={() => openReport('FAKE_CONTACT')}
+                  className="mt-3 flex items-center gap-1.5 text-[13px] text-gray-500 underline-offset-2 hover:text-red-600 hover:underline"
+                >
+                  <PhoneOff className="h-3.5 w-3.5" />
+                  {t('fakeContactLink')}
+                </button>
+              )}
               <p className="mt-4 flex items-start gap-2 rounded-xl bg-yellow-100/60 px-4 py-3 text-[13px] leading-relaxed text-gray-700">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-yellow-600" />
                 <span><strong className="font-semibold">{t('caution')}</strong> {t('cautionBody')}</span>
@@ -540,7 +659,7 @@ export function BiodataDetail({ slug }: { slug: string }) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('reportTitle')}</DialogTitle>
-            <DialogDescription>{t('reportBody')}</DialogDescription>
+            <DialogDescription>{reportReason === 'FAKE_CONTACT' ? t('fakeContactBody') : t('reportBody')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -552,7 +671,8 @@ export function BiodataDetail({ slug }: { slug: string }) {
                 onChange={(e) => setReportReason(e.target.value)}
               >
                 <option value="">{t('reportSelectReason')}</option>
-                {REPORT_REASONS.map((reason) => (
+                {/* "Fake number" only for a contact this member paid for and hasn't reported yet */}
+                {REPORT_REASONS.filter(r => r !== 'FAKE_CONTACT' || profile.canReportFakeContact).map((reason) => (
                   <option key={reason} value={reason}>{t(`reportReasons.${reason}`)}</option>
                 ))}
               </select>

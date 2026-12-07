@@ -23,6 +23,10 @@ services:
       PHOTOCARD_WEBHOOK_SECRET: ${PHOTOCARD_WEBHOOK_SECRET}
       ADMIN_TELEGRAM_BOT_TOKEN: ${ADMIN_TELEGRAM_BOT_TOKEN}
       ADMIN_TELEGRAM_CHAT_ID: ${ADMIN_TELEGRAM_CHAT_ID}
+      # Biodata photos: kept on the uploads volume so they survive rebuilds and redeploys
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -53,3 +57,4 @@ networks:
 
 volumes:
   postgres_data:
+  uploads_data:

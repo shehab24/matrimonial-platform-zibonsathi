@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { useState, useEffect } from 'react';
 import { listCreditPackages, createCreditPackage, toggleCreditPackage, deleteCreditPackage } from '@/actions/admin';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -86,7 +87,7 @@ export default function AdminPackagesPage() {
     setDeletingId(null);
   };
 
-  if (isLoading) return <div className="py-16 text-center text-gray-500">লোড হচ্ছে...</div>;
+  if (isLoading) return <BrandLoader />;
 
   return (
     <div>

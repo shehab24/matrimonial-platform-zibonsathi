@@ -6,11 +6,14 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import './globals.css';
 import { Navbar } from '@/components/layout/navbar';
 import { Footer } from '@/components/layout/footer';
+import { HideOnAdmin } from '@/components/layout/hide-on-admin';
 import { Toaster } from '@/components/ui/toast';
 import SessionProvider from '@/components/auth/session-provider';
 import { themeInitScript } from '@/components/theme/theme-toggle';
 import { auth } from '@/lib/auth';
 import ChatWidget from '@/components/ChatWidget';
+import { Suspense } from 'react';
+import { NavigationProgress } from '@/components/layout/navigation-progress';
 
 
 // Inter renders Latin text (emails, IDs, English UI) so Latin digits never pick up Bangla-font shapes;
@@ -42,13 +45,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col antialiased bg-gray-50" style={{ fontFamily: 'var(--font-inter), var(--font-solaiman-lipi), var(--font-noto-bengali), sans-serif' }}>
+        <Suspense fallback={null}><NavigationProgress /></Suspense>
         <NextIntlClientProvider>
           <SessionProvider session={session}>
-            <Navbar />
+            <HideOnAdmin><Navbar /></HideOnAdmin>
             <main className="flex-1">{children}</main>
-            <Footer />
+            <HideOnAdmin><Footer /></HideOnAdmin>
             <Toaster />
-            <ChatWidget />
+            <HideOnAdmin><ChatWidget /></HideOnAdmin>
           </SessionProvider>
         </NextIntlClientProvider>
       </body>

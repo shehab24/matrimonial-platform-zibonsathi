@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { ProfileStatus, Gender, MaritalStatus } from '@prisma/client';
 import { MARITAL_STATUSES } from '@/lib/constants';
+import { expectationScore, MATCH_SELECT } from '@/lib/match-score';
 
 interface BrowseFilters {
   gender?: string;
@@ -148,10 +149,14 @@ export async function browseProfiles(filters: BrowseFilters = {}) {
         religion: true,
         prayerHabit: true,
         beardOrHijab: true,
+        mazhab: true,
+        verifiedAt: true,
+        user: { select: { lastActiveAt: true } },
+        updatedAt: true,
         status: true,
         approvedAt: true,
         photos: {
-          where: { isPrimary: true },
+          where: { status: 'APPROVED' }, orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
           take: 1,
           select: { url: true },
         },
@@ -171,11 +176,23 @@ export async function browseProfiles(filters: BrowseFilters = {}) {
     favorites.forEach(f => favoriteUserIds.add(f.profileId));
   }
 
+  // How well each biodata meets the viewer's expected partner (score only; the breakdown is on the biodata page)
+  const own = session?.user?.id
+    ? await prisma.profile.findUnique({ where: { userId: session.user.id }, select: MATCH_SELECT })
+    : null;
+
   const totalPages = Math.ceil(total / pageSize);
 
   return {
     success: true,
-    profiles: profiles.map(({ userId, ...p }) => ({ ...p, isFavorite: favoriteUserIds.has(userId) })),
+    profiles: profiles.map(({ userId, mazhab, user, updatedAt, verifiedAt, ...p }) => ({
+      ...p,
+      verified: !!verifiedAt,
+      // Members not seen since tracking began (and imported biodatas) fall back to their last biodata update
+      lastActiveAt: user.lastActiveAt ?? updatedAt,
+      isFavorite: favoriteUserIds.has(userId),
+      matchScore: own ? expectationScore(own, { ...p, mazhab })?.score ?? null : null,
+    })),
     pagination: { page, pageSize, total, totalPages },
   };
 }

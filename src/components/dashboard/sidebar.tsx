@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useTranslations } from 'next-intl';
 import {
-  Search, LayoutGrid, PenSquare, Heart, Ban, Star, ShoppingCart, Send, Inbox, Bell, LogOut, Eye, User, Settings, Trash2,
+  Search, LayoutGrid, PenSquare, Heart, Ban, Star, ShoppingCart, Send, Inbox, Bell, LogOut, Eye, User, Settings, Trash2, ScanEye, ImageIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { biodataHref } from '@/lib/biodata-url';
@@ -24,6 +24,8 @@ const links = [
   { href: '/favorites', label: 'favorites', icon: Heart },
   { href: '/ignored', label: 'ignored', icon: Ban },
   { href: '/liked-me', label: 'likedMe', icon: Star },
+  { href: '/viewers', label: 'viewers', icon: ScanEye },
+  { href: '/photo-requests', label: 'photoRequests', icon: ImageIcon },
   { href: '/credits', label: 'purchases', icon: ShoppingCart },
   { href: '/connections/sent', label: 'proposalsSent', icon: Send },
   { href: '/connections/received', label: 'proposalsReceived', icon: Inbox },

@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { useState, useEffect } from 'react';
 import { Settings, Save, Loader2, MessageCircle, BarChart3 } from 'lucide-react';
 import { CodePaySettings } from '@/components/admin/codepay-settings';
@@ -78,9 +79,7 @@ export default function AdminSettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-green-600" />
-      </div>
+      <BrandLoader />
     );
   }
 

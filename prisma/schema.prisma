@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DATABASE_URL_UNPOOLED")
 }
@@ -66,6 +66,22 @@ enum NotificationType {
   CONNECTION_REJECTED
   PROFILE_APPROVED
   PROFILE_REJECTED
+  PHOTO_REQUEST
+  PHOTO_REQUEST_APPROVED
+  CREDIT_REFUNDED
+  PHOTO_APPROVED
+  PHOTO_REJECTED
+}
+
+enum PhotoVisibility {
+  PUBLIC // Shown to members who have bought credits or paid to connect with this biodata
+  PRIVATE // Shown only to members whose photo request the owner approved
+}
+
+enum PhotoStatus {
+  PENDING // Uploaded, waiting for an admin; shown only to the owner and admins
+  APPROVED
+  REJECTED
 }
 
 enum ReportStatus {
@@ -77,44 +93,49 @@ enum ReportStatus {
 // ─── USER ─────────────────────────────────────────────────────────────────────
 
 model User {
-  id                String    @id @default(cuid())
-  email             String    @unique
-  emailVerified     DateTime?
-  passwordHash      String?
-  name              String?
-  image             String?   // profile photo from Google sign-in
-  role              Role      @default(USER)
-  isSuspended       Boolean   @default(false)
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  name          String?
+  image         String? // profile photo from Google sign-in
+  role          Role      @default(USER)
+  isSuspended   Boolean   @default(false)
+  // Last time the member used the site while logged in (written at most every few minutes, see lib/auth.ts)
+  lastActiveAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  accounts          Account[]
-  sessions          Session[]
+  accounts           Account[]
+  sessions           Session[]
   verificationTokens VerificationToken[]
-  passwordResets    PasswordReset[]
+  passwordResets     PasswordReset[]
 
-  profile           Profile?
-  creditBalance     CreditBalance?
-  creditLedger      CreditLedger[]
-  payments          Payment[]
+  profile       Profile?
+  creditBalance CreditBalance?
+  creditLedger  CreditLedger[]
+  payments      Payment[]
 
-  connectionsSent   Connection[] @relation("ConnectionSender")
+  connectionsSent     Connection[] @relation("ConnectionSender")
   connectionsReceived Connection[] @relation("ConnectionReceiver")
 
-  messagesSent      Message[]    @relation("MessageSender")
-  messagesReceived  Message[]    @relation("MessageReceiver")
+  messagesSent     Message[] @relation("MessageSender")
+  messagesReceived Message[] @relation("MessageReceiver")
 
-  favorites         Favorite[]   @relation("FavoriteUser")
-  favoritedBy       Favorite[]   @relation("FavoritedUser")
+  favorites   Favorite[] @relation("FavoriteUser")
+  favoritedBy Favorite[] @relation("FavoritedUser")
 
-  ignoredProfiles   IgnoredProfile[] @relation("IgnoredByUser")
-  ignoredBy         IgnoredProfile[] @relation("IgnoredProfile")
+  ignoredProfiles IgnoredProfile[] @relation("IgnoredByUser")
+  ignoredBy       IgnoredProfile[] @relation("IgnoredProfile")
 
-  reportsSubmitted  Report[]     @relation("ReportSubmitter")
-  reportsReceived   Report[]     @relation("ReportTarget")
+  reportsSubmitted Report[] @relation("ReportSubmitter")
+  reportsReceived  Report[] @relation("ReportTarget")
 
-  recentlyViewed    RecentlyViewed[]
-  notifications     Notification[]
+  recentlyViewed RecentlyViewed[]
+  notifications  Notification[]
+
+  photoRequestsSent     PhotoRequest[] @relation("PhotoRequester")
+  photoRequestsReceived PhotoRequest[] @relation("PhotoOwner")
 
   @@map("users")
 }
@@ -165,12 +186,12 @@ model VerificationToken {
 }
 
 model PasswordReset {
-  id        String   @id @default(cuid())
-  token     String   @unique
+  id        String    @id @default(cuid())
+  token     String    @unique
   userId    String
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -180,119 +201,138 @@ model PasswordReset {
 // ─── PROFILE (BIODATA) ────────────────────────────────────────────────────────
 
 model Profile {
-  id                  String        @id @default(cuid())
-  oderId              String?       @unique  // Biodata ID: ZBM-00001 or ZBF-00001
-  userId              String        @unique
-  status              ProfileStatus @default(DRAFT)
+  id     String        @id @default(cuid())
+  oderId String?       @unique // Biodata ID: ZBM-00001 or ZBF-00001
+  userId String        @unique
+  status ProfileStatus @default(DRAFT)
 
   // Basic
-  displayName         String?
-  dateOfBirth         DateTime?
-  gender              Gender?
-  religion            String?       @default("ইসলাম")
-  sect                String?
+  displayName String?
+  dateOfBirth DateTime?
+  gender      Gender?
+  religion    String?   @default("ইসলাম")
+  sect        String?
 
   // Physical
-  heightInches        Int?          // Total inches; shown as feet' inches"
-  weightKg            Int?
-  skinTone            String?
+  heightInches Int? // Total inches; shown as feet' inches"
+  weightKg     Int?
+  skinTone     String?
 
   // Location
-  country             String?
-  division            String?
-  district            String?
-  upazila             String?
+  country  String?
+  division String?
+  district String?
+  upazila  String?
 
   // Education & Occupation
-  education           String?
-  educationDetails    String?
-  occupation          String?
-  occupationDetails   String?
-  monthlyIncome       String?
+  education         String?
+  educationDetails  String?
+  occupation        String?
+  occupationDetails String?
+  monthlyIncome     String?
 
   // Marital & Family
-  maritalStatus       MaritalStatus?
-  numberOfChildren    Int?
-  fatherAlive         Boolean?
-  motherAlive         Boolean?
-  siblings            Int?
-  familyType          String?
-  familyStatus        String?
+  maritalStatus    MaritalStatus?
+  numberOfChildren Int?
+  fatherAlive      Boolean?
+  motherAlive      Boolean?
+  siblings         Int?
+  familyType       String?
+  familyStatus     String?
 
   // Religious
-  prayerHabit         String?
-  beardOrHijab        String?
-  mazhab              String?
+  prayerHabit  String?
+  beardOrHijab String?
+  mazhab       String?
 
   // About & Preferences
-  aboutMe             String?       @db.Text
-  partnerPreferences  String?       @db.Text
+  aboutMe                String?  @db.Text
+  partnerPreferences     String?  @db.Text
+  // Expected partner, structured (the match score compares other biodatas against these). Empty = no preference
+  partnerAgeMin          Int?
+  partnerAgeMax          Int?
+  partnerHeightMin       Int? // inches
+  partnerHeightMax       Int?
+  partnerEducation       String? // minimum level, one of EDUCATION_OPTIONS
+  partnerMaritalStatuses String[] @default([])
+  partnerDivisions       String[] @default([])
+  partnerPrayer          String? // at least this practice, one of PRAYER_OPTIONS
+  partnerMazhab          String?
 
   // Contact (PRIVATE — never expose without authorization)
-  phoneNumber         String?
-  guardianPhone       String?
-  contactEmail        String?       // Shown like the phone numbers: only to connected members
+  phoneNumber   String?
+  guardianPhone String?
+  contactEmail  String? // Shown like the phone numbers: only to connected members
 
   // Photos
-  photos              ProfilePhoto[]
+  photos ProfilePhoto[]
 
   // Visibility
-  isVisible           Boolean       @default(true)
-  showPhoneToConnected Boolean      @default(true) // No longer read: connected members always see both numbers
+  isVisible                    Boolean @default(true)
+  showPhoneToConnected         Boolean @default(true) // No longer read: connected members always see both numbers
   showGuardianPhoneToConnected Boolean @default(true) // No longer read: connected members always see both numbers
 
   // Commitments made before submitting the biodata
-  hadiaPledge             Int?      // Taka the member pledges as hadia if they marry through the platform
+  hadiaPledge             Int? // Taka the member pledges as hadia if they marry through the platform
   removalPledgeAcceptedAt DateTime? // Agreed to remove the biodata if they marry elsewhere
 
+  photoVisibility PhotoVisibility @default(PUBLIC)
+  // Badges an admin ticked after checking (see VERIFICATION_BADGES): PHONE, GUARDIAN, NID, EDUCATION, OCCUPATION
+  verifiedBadges  String[]        @default([])
+  verifiedAt      DateTime?
+
   // Admin
-  adminNote           String?       @db.Text
-  approvedAt          DateTime?
-  approvedBy          String?
+  adminNote  String?   @db.Text
+  approvedAt DateTime?
+  approvedBy String?
 
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connectionsAsSender Connection[]  @relation("ConnectionSenderProfile")
-  connectionsAsReceiver Connection[] @relation("ConnectionReceiverProfile")
-  recentlyViewedBy    RecentlyViewed[]
-  notificationsCaused Notification[] @relation("NotificationActor")
+  user                  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionsAsSender   Connection[]     @relation("ConnectionSenderProfile")
+  connectionsAsReceiver Connection[]     @relation("ConnectionReceiverProfile")
+  recentlyViewedBy      RecentlyViewed[]
+  notificationsCaused   Notification[]   @relation("NotificationActor")
+  photoRequests         PhotoRequest[]
 
   @@map("profiles")
 }
 
 model ProfilePhoto {
-  id        String   @id @default(cuid())
-  profileId String
-  url       String
-  isPrimary Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id         String      @id @default(cuid())
+  profileId  String
+  url        String
+  isPrimary  Boolean     @default(false)
+  status     PhotoStatus @default(PENDING)
+  reviewedAt DateTime?
+  createdAt  DateTime    @default(now())
 
-  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
+  @@index([status, createdAt])
   @@map("profile_photos")
 }
 
 // ─── CONNECTIONS ──────────────────────────────────────────────────────────────
 
 model Connection {
-  id               String           @id @default(cuid())
-  senderId         String
-  receiverId       String
-  senderProfileId  String
+  id                String           @id @default(cuid())
+  senderId          String
+  receiverId        String
+  senderProfileId   String
   receiverProfileId String
-  status           ConnectionStatus @default(PENDING)
-  creditSpent      Int              @default(1)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  status            ConnectionStatus @default(PENDING)
+  creditSpent       Int              @default(1)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
-  sender           User    @relation("ConnectionSender", fields: [senderId], references: [id])
-  receiver         User    @relation("ConnectionReceiver", fields: [receiverId], references: [id])
-  senderProfile    Profile @relation("ConnectionSenderProfile", fields: [senderProfileId], references: [id])
-  receiverProfile  Profile @relation("ConnectionReceiverProfile", fields: [receiverProfileId], references: [id])
+  sender          User    @relation("ConnectionSender", fields: [senderId], references: [id])
+  receiver        User    @relation("ConnectionReceiver", fields: [receiverId], references: [id])
+  senderProfile   Profile @relation("ConnectionSenderProfile", fields: [senderProfileId], references: [id])
+  receiverProfile Profile @relation("ConnectionReceiverProfile", fields: [receiverProfileId], references: [id])
 
-  messages         Message[]
+  messages Message[]
 
   @@unique([senderId, receiverId])
   @@map("connections")
@@ -306,7 +346,7 @@ model CreditBalance {
   balance   Int      @default(0)
   updatedAt DateTime @updatedAt
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("credit_balances")
 }
@@ -322,47 +362,47 @@ model CreditPackage {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  payments    Payment[]
+  payments Payment[]
 
   @@map("credit_packages")
 }
 
 model Payment {
-  id              String        @id @default(cuid())
-  userId          String
-  packageId       String
-  amount          Decimal       @db.Decimal(10, 2)
-  currency        String        @default("BDT")
-  provider        String
-  providerRef     String?       @unique
-  status          PaymentStatus @default(PENDING)
-  creditsGranted  Int           @default(0)
-  idempotencyKey  String        @unique
-  metadata        Json?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id             String        @id @default(cuid())
+  userId         String
+  packageId      String
+  amount         Decimal       @db.Decimal(10, 2)
+  currency       String        @default("BDT")
+  provider       String
+  providerRef    String?       @unique
+  status         PaymentStatus @default(PENDING)
+  creditsGranted Int           @default(0)
+  idempotencyKey String        @unique
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  user            User          @relation(fields: [userId], references: [id])
-  package         CreditPackage @relation(fields: [packageId], references: [id])
-  ledgerEntry     CreditLedger?
+  user        User          @relation(fields: [userId], references: [id])
+  package     CreditPackage @relation(fields: [packageId], references: [id])
+  ledgerEntry CreditLedger?
 
   @@map("payments")
 }
 
 model CreditLedger {
-  id          String           @id @default(cuid())
-  userId      String
-  type        CreditLedgerType
-  amount      Int
+  id            String           @id @default(cuid())
+  userId        String
+  type          CreditLedgerType
+  amount        Int
   balanceBefore Int
   balanceAfter  Int
-  paymentId   String?          @unique
-  connectionId String?
-  note        String?
-  createdAt   DateTime         @default(now())
+  paymentId     String?          @unique
+  connectionId  String?
+  note          String?
+  createdAt     DateTime         @default(now())
 
-  user        User             @relation(fields: [userId], references: [id])
-  payment     Payment?         @relation(fields: [paymentId], references: [id])
+  user    User     @relation(fields: [userId], references: [id])
+  payment Payment? @relation(fields: [paymentId], references: [id])
 
   @@map("credit_ledger")
 }
@@ -378,9 +418,9 @@ model Message {
   status       MessageStatus @default(SENT)
   createdAt    DateTime      @default(now())
 
-  connection   Connection    @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  sender       User          @relation("MessageSender", fields: [senderId], references: [id])
-  receiver     User          @relation("MessageReceiver", fields: [receiverId], references: [id])
+  connection Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  sender     User       @relation("MessageSender", fields: [senderId], references: [id])
+  receiver   User       @relation("MessageReceiver", fields: [receiverId], references: [id])
 
   @@map("messages")
 }
@@ -388,13 +428,13 @@ model Message {
 // ─── FAVORITES & RECENTLY VIEWED ─────────────────────────────────────────────
 
 model Favorite {
-  id          String   @id @default(cuid())
-  userId      String
-  profileId   String
-  createdAt   DateTime @default(now())
+  id        String   @id @default(cuid())
+  userId    String
+  profileId String
+  createdAt DateTime @default(now())
 
-  user        User     @relation("FavoriteUser", fields: [userId], references: [id], onDelete: Cascade)
-  profile     User     @relation("FavoritedUser", fields: [profileId], references: [id], onDelete: Cascade)
+  user    User @relation("FavoriteUser", fields: [userId], references: [id], onDelete: Cascade)
+  profile User @relation("FavoritedUser", fields: [profileId], references: [id], onDelete: Cascade)
 
   @@unique([userId, profileId])
   @@map("favorites")
@@ -406,23 +446,24 @@ model RecentlyViewed {
   profileId String
   viewedAt  DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@unique([userId, profileId])
+  @@index([profileId, viewedAt]) // "Who viewed my biodata"
   @@map("recently_viewed")
 }
 
 // ─── IGNORED PROFILES ─────────────────────────────────────────────────────────
 
 model IgnoredProfile {
-  id          String   @id @default(cuid())
-  userId      String
-  profileId   String
-  createdAt   DateTime @default(now())
+  id        String   @id @default(cuid())
+  userId    String
+  profileId String
+  createdAt DateTime @default(now())
 
-  user        User     @relation("IgnoredByUser", fields: [userId], references: [id], onDelete: Cascade)
-  profile     User     @relation("IgnoredProfile", fields: [profileId], references: [id], onDelete: Cascade)
+  user    User @relation("IgnoredByUser", fields: [userId], references: [id], onDelete: Cascade)
+  profile User @relation("IgnoredProfile", fields: [profileId], references: [id], onDelete: Cascade)
 
   @@unique([userId, profileId])
   @@map("ignored_profiles")
@@ -431,18 +472,20 @@ model IgnoredProfile {
 // ─── REPORTS & MODERATION ─────────────────────────────────────────────────────
 
 model Report {
-  id          String       @id @default(cuid())
-  submitterId String
-  targetId    String
-  reason      String
-  details     String?      @db.Text
-  status      ReportStatus @default(OPEN)
-  adminNote   String?
-  resolvedAt  DateTime?
-  createdAt   DateTime     @default(now())
+  id           String       @id @default(cuid())
+  submitterId  String
+  targetId     String
+  reason       String
+  details      String?      @db.Text
+  status       ReportStatus @default(OPEN)
+  adminNote    String?
+  resolvedAt   DateTime?
+  connectionId String? // FAKE_CONTACT reports: the paid connection whose numbers didn't work
+  refundedAt   DateTime? // Set when an admin returned the credit for this report
+  createdAt    DateTime     @default(now())
 
-  submitter   User         @relation("ReportSubmitter", fields: [submitterId], references: [id])
-  target      User         @relation("ReportTarget", fields: [targetId], references: [id])
+  submitter User @relation("ReportSubmitter", fields: [submitterId], references: [id])
+  target    User @relation("ReportTarget", fields: [targetId], references: [id])
 
   @@map("reports")
 }
@@ -451,14 +494,14 @@ model Report {
 
 model Notification {
   id             String           @id @default(cuid())
-  userId         String           // recipient
+  userId         String // recipient
   type           NotificationType
-  actorProfileId String?          // profile that triggered it (null for system events)
+  actorProfileId String? // profile that triggered it (null for system events)
   readAt         DateTime?
   createdAt      DateTime         @default(now())
 
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  actorProfile   Profile?         @relation("NotificationActor", fields: [actorProfileId], references: [id], onDelete: SetNull)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actorProfile Profile? @relation("NotificationActor", fields: [actorProfileId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
   @@map("notifications")
@@ -473,4 +516,23 @@ model SiteSetting {
   updatedAt DateTime @updatedAt
 
   @@map("site_settings")
+}
+
+// A member asking to see a biodata's PRIVATE photos; the owner approves or rejects
+model PhotoRequest {
+  id          String           @id @default(cuid())
+  requesterId String
+  ownerId     String
+  profileId   String // the owner's biodata
+  status      ConnectionStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  requester User    @relation("PhotoRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  owner     User    @relation("PhotoOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, profileId])
+  @@index([ownerId, status])
+  @@map("photo_requests")
 }
