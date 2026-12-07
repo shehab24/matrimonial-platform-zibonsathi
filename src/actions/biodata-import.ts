@@ -6,6 +6,7 @@ import { extractBiodata, extractedBiodataSchema, ExtractionError, type Extracted
 import { createImportedBiodata } from '@/lib/import-biodata';
 import { adminBiodataHref } from '@/lib/biodata-url';
 import { parseHeight, parseWeight } from '@/lib/constants';
+import { notifyNewBiodataSubmitted } from '@/lib/telegram-notify';
 
 const MAX_TEXT = 20_000;
 
@@ -41,10 +42,16 @@ export async function importExtractedBiodata(data: ExtractedBiodata) {
   const dob = dateOfBirth && /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) ? new Date(`${dateOfBirth}T00:00:00Z`) : null;
 
   try {
-    const { profile } = await createImportedBiodata(
+    const { profile, biodataId } = await createImportedBiodata(
       { ...rest, heightInches: parseHeight(heightInches), weightKg: parseWeight(weightKg), gender, dateOfBirth: dob && !isNaN(dob.getTime()) ? dob : null, religion: 'ইসলাম' },
       'admin AI import'
     );
+    
+    // Send Telegram notification (fire-and-forget)
+    if (biodataId && gender) {
+      notifyNewBiodataSubmitted(biodataId, gender).catch(console.error);
+    }
+    
     revalidatePath('/admin/biodatas');
     return { success: true as const, editHref: `${adminBiodataHref(profile)}/edit` };
   } catch (error) {
