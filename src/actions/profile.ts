@@ -171,7 +171,7 @@ export async function submitForApproval() {
     });
 
     // Send Telegram notification to admin (fire-and-forget)
-    if (biodataId) {
+    if (biodataId && profile.gender) {
       notifyNewBiodataSubmitted(biodataId, profile.gender).catch(console.error);
     }
 
