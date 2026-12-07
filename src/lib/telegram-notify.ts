@@ -37,9 +37,10 @@ export async function notifyAdminTelegram(message: string): Promise<boolean> {
   }
 }
 
-export async function notifyNewBiodataSubmitted(biodataId: string, gender: string): Promise<void> {
+export async function notifyNewBiodataSubmitted(biodataId: string, gender: string, isResubmission: boolean = false): Promise<void> {
   const genderLabel = gender === 'MALE' ? 'পাত্র' : 'পাত্রী';
-  const message = `📋 *নতুন বায়োডাটা জমা হয়েছে!*
+  const title = isResubmission ? '🔄 *বায়োডাটা পুনরায় জমা হয়েছে!*' : '📋 *নতুন বায়োডাটা জমা হয়েছে!*';
+  const message = `${title}
 
 🆔 ID: \`${biodataId}\`
 ⚧ ধরন: ${genderLabel}

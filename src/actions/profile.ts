@@ -172,7 +172,8 @@ export async function submitForApproval() {
 
     // Send Telegram notification to admin (fire-and-forget)
     if (biodataId && profile.gender) {
-      notifyNewBiodataSubmitted(biodataId, profile.gender).catch(console.error);
+      const isResubmission = profile.status === ProfileStatus.REJECTED;
+      notifyNewBiodataSubmitted(biodataId, profile.gender, isResubmission).catch(console.error);
     }
 
     return { success: true };
